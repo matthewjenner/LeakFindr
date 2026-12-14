@@ -90,6 +90,8 @@ gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI 
 ## Conventions
 
 - This repo is public: anything committed is published. No user folders, LAN addresses, emails or real hosts.
+- US English everywhere, including commit messages (`UsEnglishConventionTests`). `conventions/us-english-words.txt` is
+  shared with Matt's other repos and append-only. ASCII only (`AsciiConventionTests`).
 - Bash and forward slashes everywhere, including on Windows. No PowerShell.
 - Few packages, pinned in `Directory.Packages.props`, checked against nuget.org before every change, on the .NET 10
   line. No telemetry or analytics, and any telemetry a framework offers is turned off

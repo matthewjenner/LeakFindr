@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
     <SupportedOSPlatformVersion>$(LeakFindrMinWindows)</SupportedOSPlatformVersion>
-    <!-- LibraryImport's generated marshalling. -->
+    <!-- LibraryImport's generated code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
