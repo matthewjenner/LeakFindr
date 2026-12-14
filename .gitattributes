@@ -1,0 +1,11 @@
+# Normalize line endings: LF in the repo and in the working tree.
+* text=auto eol=lf
+
+# Scripts must stay LF even when checked out on Windows (run via bash/node).
+*.sh text eol=lf
+*.mjs text eol=lf
+.githooks/* text eol=lf
+
+# Treat these as binary - never normalize or diff as text.
+*.png binary
+*.ico binary

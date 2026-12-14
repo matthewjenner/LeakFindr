@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/*.p8)",
+      "Read(**/*.key)",
+      "Read(**/*.cer)",
+      "Read(**/*.crt)",
+      "Read(**/*.der)",
+      "Read(**/*.csv)",
+      "Read(**/*.log)",
+      "Read(/data/**)",
+      "Read(/exports/**)",
+      "Read(~/AppData/Roaming/LeakFindr/**)",
+      "Read(~/AppData/Local/LeakFindr/**)",
+      "Read(~/AppData/Roaming/Microsoft/Credentials/**)",
+      "Read(~/AppData/Local/Microsoft/Credentials/**)",
+      "Read(~/AppData/Roaming/Microsoft/Protect/**)",
+      "Read(~/AppData/Roaming/Microsoft/Crypto/**)",
+      "Read(~/AppData/Roaming/Microsoft/SystemCertificates/**)",
+      "Read(~/Library/Application Support/LeakFindr/**)",
+      "Read(~/Library/Keychains/**)",
+      "Bash(printenv)",
+      "Bash(printenv *)",
+      "Bash(env)",
+      "Bash(cmdkey *)",
+      "Bash(vaultcmd *)",
+      "Bash(certutil *)",
+      "Bash(security *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\" || exit 2",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+# Secrets - NEVER commit. The app keeps them in the OS credential store; these patterns are a backstop.
+.env*
+*.pem
+*.p12
+*.pfx
+*.p8
+*.key
+*.cer
+*.crt
+*.der
+
+# Bank data - NEVER commit. It lives encrypted under %APPDATA%\LeakFindr, and exports refuse to write inside
+# a git repository. Folder patterns start with / so they cannot hide a source folder such as Src/.../Data.
+/data/
+/exports/
+/sandbox/
+/live/
+*.csv
+*.db
+*.db-*
+*.sqlite*
+*.enc
+
+# Logs and dumps (a crash dump can hold a secret that was in memory)
+/logs/
+*.log
+*.dmp
+*.binlog
+
+# Claude Code, per machine
+.claude/settings.local.json
+
+# Test / coverage
+/coverage/
+TestResults/
+
+# .NET build output
+bin/
+obj/
+/artifacts/
+/publish/
+*.user
+
+# Editor / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,98 @@
+# gitleaks configuration for LeakFindr.
+#
+# Runs as a pre-commit hook (.githooks/pre-commit) and in CI (ci.yml) over the full history. This repo is
+# public and the app handles bank data: on top of the bundled default ruleset (keys, tokens, passwords), it
+# keeps out provider tokens, card numbers, and what would identify a person or a machine. Placeholders use
+# example.invalid, 192.0.2.x (the documentation range) and %USERPROFILE%. Never weaken an allowlist to get a
+# commit through.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "teller-access-token"
+description = "A Teller access token (sandbox ones too: tests build theirs at run time)"
+regex = '''\b((?:test_)?(?:token|tkn)_[a-z0-9]{10,})\b'''
+secretGroup = 1
+keywords = ["token_", "tkn_"]
+
+[[rules]]
+id = "plaid-access-token"
+description = "A Plaid access, public or link token"
+regex = '''\b((?:access|public|link)-(?:sandbox|development|production)-[0-9a-f]{8}-[0-9a-f-]{20,})\b'''
+secretGroup = 1
+keywords = ["-sandbox-", "-development-", "-production-"]
+
+[[rules]]
+id = "card-number"
+description = "Digits shaped like a full card number: show the last 4 only, and build test numbers at run time"
+regex = '''\b(4\d{3}([ -]?)\d{4}[ -]?\d{4}[ -]?\d{4}|5[1-5]\d{2}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}|3[47]\d{2}[ -]?\d{6}[ -]?\d{5})\b'''
+secretGroup = 1
+
+[[rules]]
+id = "non-placeholder-url"
+description = "URL whose host is not on the LeakFindr allowlist (use https://*.example.invalid/ placeholders)"
+regex = '''(?i)\b(?:https?|wss?)://(?:[^\s/@"'<>]+@)?([a-z0-9][a-z0-9.-]*)'''
+secretGroup = 1
+keywords = ["http", "ws"]
+
+  [[rules.allowlists]]
+  description = "Placeholder, local, provider and build/docs hosts"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(.+\.)?example(\.invalid|\.com|\.org|\.net)?$''',
+    '''(?i)^(.+\.)?invalid$''',
+    '''(?i)^localhost$''',
+    '''(?i)^127\.0\.0\.1$''',
+    '''(?i)^(.+\.)?teller\.io$''',
+    '''(?i)^(.+\.)?plaid\.com$''',
+    '''(?i)^(.+\.)?github\.com$''',
+    '''(?i)^(.+\.)?nuget\.org$''',
+    '''(?i)^(.+\.)?microsoft\.com$''',
+    '''(?i)^(.+\.)?avaloniaui\.net$''',
+    '''(?i)^(.+\.)?spectreconsole\.net$''',
+    '''(?i)^(.+\.)?w3\.org$''',
+  ]
+
+[[rules]]
+id = "user-folder-path"
+description = "A Windows user's own folder (C:\\Users\\<name>\\...): write %USERPROFILE% or %APPDATA% instead"
+regex = '''(?i)\b[a-z]:[\\/]+users[\\/]+([a-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["users"]
+
+  [[rules.allowlists]]
+  description = "Windows' shared and placeholder user folders"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(public|default|all users|example|someone|user|username)$''',
+  ]
+
+[[rules]]
+id = "lan-address"
+description = "A private network address (a machine on someone's network): use 127.0.0.1 or 192.0.2.x"
+regex = '''\b((?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3})\b'''
+secretGroup = 1
+keywords = ["10.", "192.168.", "172."]
+
+[[rules]]
+id = "email-address"
+description = "An email address (a person): use someone@example.invalid"
+regex = '''(?i)\b[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})\b'''
+secretGroup = 1
+keywords = ["@"]
+
+  [[rules.allowlists]]
+  description = "Placeholder and no-reply domains"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(.+\.)?example(\.invalid|\.com|\.org|\.net)$''',
+    '''(?i)^(.+\.)?invalid$''',
+    '''(?i)^users\.noreply\.github\.com$''',
+  ]
+
+[[allowlists]]
+description = "The config itself names the allowed hosts and the shapes it rejects"
+paths = [
+  '''^\.gitleaks\.toml$''',
+]

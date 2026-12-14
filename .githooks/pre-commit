@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# LeakFindr pre-commit hook: gitleaks scan of the staged changes (see .gitleaks.toml).
+# Enable once per clone:  git config core.hooksPath .githooks
+# No gitleaks, no commit: this repo is public, so CI's scan would come after the leak.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "[pre-commit] stopped: gitleaks is not installed, so the staged changes cannot be scanned." >&2
+  echo "  Install: winget install gitleaks   (macOS: brew install gitleaks)" >&2
+  exit 1
+fi
+
+if ! gitleaks git --staged --redact --no-banner --config .gitleaks.toml; then
+  echo "" >&2
+  echo "[pre-commit] stopped: gitleaks found a secret or something identifying, or could not run." >&2
+  echo "  Use placeholders: example.invalid hosts, 192.0.2.x addresses, %USERPROFILE% paths." >&2
+  exit 1
+fi
