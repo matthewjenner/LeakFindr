@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Avalonia app -> LeakFindr.exe. Views and thin view models only. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(LeakFindrMinWindows)</SupportedOSPlatformVersion>
+    <AssemblyName>LeakFindr</AssemblyName>
+    <RootNamespace>LeakFindr.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeakFindr.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LeakFindr.Core/LeakFindr.Core.csproj" />
+    <ProjectReference Include="../LeakFindr.Platform/LeakFindr.Platform.csproj" />
+  </ItemGroup>
+</Project>

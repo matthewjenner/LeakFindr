@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything that touches the outside, behind Core's interfaces. No packages. -->
+  <PropertyGroup>
+    <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(LeakFindrMinWindows)</SupportedOSPlatformVersion>
+    <!-- LibraryImport's generated marshalling. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeakFindr.Platform.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LeakFindr.Core/LeakFindr.Core.csproj" />
+  </ItemGroup>
+</Project>

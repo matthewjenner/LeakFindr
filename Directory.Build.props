@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Product>LeakFindr</Product>
+  </PropertyGroup>
+
+  <!-- packages.lock.json pins transitive packages too; CI refuses a restore that would change it. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <!-- Shared by the Windows projects (Platform, App, Cli and their tests). -->
+  <PropertyGroup>
+    <LeakFindrWindowsTfm>net10.0-windows10.0.26100.0</LeakFindrWindowsTfm>
+    <LeakFindrMinWindows>10.0.19041.0</LeakFindrMinWindows>
+  </PropertyGroup>
+</Project>

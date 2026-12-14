@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Src/">
+    <Project Path="Src/LeakFindr.Core/LeakFindr.Core.csproj" />
+    <Project Path="Src/LeakFindr.Platform/LeakFindr.Platform.csproj" />
+    <Project Path="Src/LeakFindr.App/LeakFindr.App.csproj" />
+    <Project Path="Src/LeakFindr.Cli/LeakFindr.Cli.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/LeakFindr.Core.Tests/LeakFindr.Core.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.Platform.Tests/LeakFindr.Platform.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.App.Tests/LeakFindr.App.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.Cli.Tests/LeakFindr.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

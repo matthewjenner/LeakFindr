@@ -1,0 +1,122 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace LeakFindr.Core.Tests;
+
+/// <summary>
+/// All logic lives in Core and Platform; the front ends only collect input and show results. These read the real
+/// project files and sources, so a violation fails the tests.
+/// </summary>
+public sealed class ArchitectureTests
+{
+    private static readonly string[] SharedProjects = ["LeakFindr.Core", "LeakFindr.Platform"];
+    private static readonly string[] FrontEnds = ["LeakFindr.App", "LeakFindr.Cli"];
+
+    // What a front end must never do itself, and how that looks in code.
+    private static readonly (string What, string Pattern)[] NotInFrontEnds =
+    [
+        ("network access", @"\bSystem\.Net\b|\bHttp(Client|Request|Listener)\w*|\bSocket\w*|\bTcp\w+"),
+        ("file access", @"\b(File|Directory)\s*\.|\b(FileInfo|DirectoryInfo|FileStream|StreamReader|StreamWriter)\b"),
+        ("cryptography", @"\bCryptography\b|\bAesGcm\b|\bX509\w*|\bRandomNumberGenerator\b"),
+        ("credential storage", @"\bISecretStore\b|\bSecretBytes\b|\bWindowsCredentialStore\b|\bClientCertificateStore\b"),
+        ("native calls", @"\b(DllImport|LibraryImport)\b"),
+        ("JSON handling", @"\bSystem\.Text\.Json\b|\bJson(Serializer|Document)\b"),
+        ("environment variables", @"\bGetEnvironmentVariable"),
+    ];
+
+    private static readonly (string What, string Pattern)[] NotInCore =
+    [
+        .. NotInFrontEnds.Where(r => r.What is "network access" or "file access" or "native calls" or "environment variables"),
+        ("processes", @"\bSystem\.Diagnostics\.Process\b|\bProcess\.Start\b"),
+    ];
+
+    [Fact]
+    public void SharedProjectsUseNoPackages()
+    {
+        foreach (string project in SharedProjects)
+            References(project, "PackageReference").Should().BeEmpty(project + " is meant to have no packages");
+    }
+
+    [Fact]
+    public void CoreReferencesNothingAndPlatformOnlyCore()
+    {
+        References("LeakFindr.Core", "ProjectReference").Should().BeEmpty();
+        References("LeakFindr.Platform", "ProjectReference").Should().Equal("LeakFindr.Core");
+    }
+
+    [Fact]
+    public void FrontEndsReferenceOnlyTheSharedProjects()
+    {
+        foreach (string project in FrontEnds)
+            References(project, "ProjectReference").Should().BeSubsetOf(SharedProjects);
+    }
+
+    [Fact]
+    public void FrontEndPackagesAreTheApprovedOnes()
+    {
+        References("LeakFindr.App", "PackageReference").Should()
+            .BeEquivalentTo("Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "CommunityToolkit.Mvvm");
+        References("LeakFindr.Cli", "PackageReference").Should().BeEquivalentTo("Spectre.Console.Cli");
+    }
+
+    [Fact]
+    public void FrontEndsHoldNoLogic() =>
+        FrontEnds.SelectMany(p => Violations(p, NotInFrontEnds)).Should().BeEmpty();
+
+    [Fact]
+    public void CoreDoesNoInputOrOutput() => Violations("LeakFindr.Core", NotInCore).Should().BeEmpty();
+
+    [Fact]
+    public void SharedProjectsKnowNoUiFramework() =>
+        SharedProjects.SelectMany(p => Violations(p, [("a UI framework", @"\b(Avalonia|Spectre)\b")])).Should().BeEmpty();
+
+    [Fact]
+    public void NothingCallsAPaymentOrTransferEndpoint() =>
+        SharedProjects.Concat(FrontEnds)
+            .SelectMany(p => Violations(p, [("moving money", @"(?i)/(payments?|transfers?)\b|\b(payment|transfer)_?(initiation|create|intent)")]))
+            .Should().BeEmpty();
+
+    [Theory]
+    [InlineData("using System.Net.Http;")]
+    [InlineData("var c = new HttpClient();")]
+    [InlineData("File.ReadAllText(path)")]
+    [InlineData("new StreamWriter(path)")]
+    [InlineData("using System.Security.Cryptography;")]
+    [InlineData("ISecretStore store")]
+    [InlineData("[LibraryImport(\"x\")]")]
+    [InlineData("JsonSerializer.Serialize(x)")]
+    [InlineData("Environment.GetEnvironmentVariable(\"X\")")]
+    public void TheFrontEndRulesCatch(string code) =>
+        NotInFrontEnds.Any(rule => Regex.IsMatch(code, rule.Pattern)).Should().BeTrue();
+
+    [Fact]
+    public void AvaloniaBuildTelemetryStaysOff()
+    {
+        XElement target = XDocument.Load(RepositoryPaths.Resolve("Directory.Build.targets")).Descendants("Target").Single();
+        target.Attribute("Name")!.Value.Should().Be("AvaloniaStats");
+        target.HasElements.Should().BeFalse();
+    }
+
+    private static List<string> References(string project, string kind) =>
+        XDocument.Load(RepositoryPaths.Resolve($"Src/{project}/{project}.csproj"))
+            .Descendants(kind)
+            .Select(r => r.Attribute("Include")!.Value)
+            .Select(include => kind == "ProjectReference" ? Path.GetFileNameWithoutExtension(include) : include)
+            .ToList();
+
+    private static List<string> Violations(string project, (string What, string Pattern)[] rules)
+    {
+        string folder = RepositoryPaths.Resolve("Src/" + project) + Path.DirectorySeparatorChar;
+        string[] files = RepositoryFiles.Source()
+            .Where(f => f.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && f.EndsWith(".cs", StringComparison.Ordinal))
+            .ToArray();
+        files.Should().NotBeEmpty("the rules must have something to read in " + project);
+        return (from file in files
+                let code = WithoutComments(File.ReadAllText(file))
+                from rule in rules
+                where Regex.IsMatch(code, rule.Pattern)
+                select $"{Path.GetRelativePath(RepositoryPaths.Root, file)}: {rule.What}").ToList();
+    }
+
+    private static string WithoutComments(string code) => Regex.Replace(code, @"(?m)^\s*//.*$", "");
+}

@@ -1,0 +1,7 @@
+<Project>
+  <!--
+    Avalonia.BuildServices reports every build to AvaloniaUI. This empty target replaces its own (this file is
+    imported after the packages' targets), so nothing is sent, on any machine. ArchitectureTests keep it here.
+  -->
+  <Target Name="AvaloniaStats" />
+</Project>

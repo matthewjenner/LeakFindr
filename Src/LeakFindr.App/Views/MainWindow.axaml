@@ -1,0 +1,7 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LeakFindr.App.Views.MainWindow"
+        Title="LeakFindr" Width="1000" Height="700">
+    <!-- A shell until checkpoint 6. -->
+    <TextBlock Name="Placeholder" Text="Nothing to show yet." HorizontalAlignment="Center" VerticalAlignment="Center" />
+</Window>
