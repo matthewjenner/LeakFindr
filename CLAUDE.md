@@ -20,30 +20,44 @@ This comes before every feature and every other instruction in this file.
 
 ## What this is
 
-LeakFindr: Matt's personal, read-only app that pulls his bank and card transactions through a bank-data API (Teller
-first, Plaid later) and shows where the money goes, above all recurring charges. One user, one machine, and it never
-moves money: no payment or transfer endpoint is ever called or included.
+LeakFindr: Matt's personal, read-only app that pulls his bank and card transactions through Plaid and shows where the
+money goes, above all recurring charges. One user, one machine, and it never moves money: no payment or transfer
+endpoint is ever called or included. (The original plan was Teller, which withdrew its API in 2026.)
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status: **checkpoint 3, the security core.** The App and the CLI are empty shells (`version` only) and nothing talks
-to a provider yet. Work stops at each checkpoint until Matt approves.
+Status: **checkpoint 4, Plaid in the CLI.** Built against scripted answers; not yet run against Plaid's sandbox. The App
+is an empty shell. Work stops at each checkpoint until Matt approves.
 
-1. Plan (approved)
+1. Plan (done)
 2. Security scaffolding (done)
-3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests; prove the certificate approach
-4. Teller against the sandbox; Connect, Accounts, Sync in the CLI
-5. Report, Export, Disconnect, Wipe in the CLI
+3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests (done)
+4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI
+5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI
 6. Avalonia app
-7. Plaid
+
+## Plaid's ten connections (do not waste one)
+
+Plaid's trial allows **10 live connections ("Items") in total, ever**. Removing one does not give it back.
+
+- An access token is what counts, so only `ConnectService.KeepAsync` uses one up. It runs after Matt has seen what was
+  linked and confirmed, and only once storing the result is known to work.
+- A login at an institution that is already connected is refused, unless `--second-login` says it is on purpose.
+- An expired connection is renewed with `reconnect` (Plaid's update mode), never by connecting again.
+- `days_requested` is 730 from the start: it cannot be raised later without a new connection.
+- `TrialBudget` counts before the exchange, and gives back only when Plaid clearly refused. Plaid's dashboard has the
+  true number: `connections --live --used N` corrects ours. The count must survive Disconnect and Wipe.
+- A stored token with no connection on file (a crash) is adopted by the next sync, not linked again.
+- Try every linking change in the sandbox first. The sandbox is unlimited and is not counted.
+- Only the endpoints listed in `ArchitectureTests` are called. Others can cost money (balance refresh, recurring).
 
 ## Layout
 
 ```
 Src/LeakFindr.Core       pure logic, no packages or I/O: models, redactor, secret wrapper, recurring detection,
                          reports, interfaces
-Src/LeakFindr.Platform   everything that touches the outside: provider HTTP, credential store, encrypted data,
-                         link listener, export
+Src/LeakFindr.Platform   everything that touches the outside: Plaid's HTTP API, credential store, encrypted data,
+                         opening the browser, import, export
 Src/LeakFindr.App        Avalonia, thin   -> LeakFindr.exe
 Src/LeakFindr.Cli        Spectre, thin    -> leakfindr-cli.exe
 Tests/<project>.Tests    one test project per Src project
@@ -61,12 +75,12 @@ enforce this.
   same interface). Never in files, `appsettings`, user-secrets, environment variables or command-line arguments.
 - **In memory,** load a secret only when it is needed, through the one disposable wrapper that zeroes it. Keep any
   forced `string` as short-lived as possible and document it. No caching, no static fields.
-- **Exception: Teller's client certificate** is imported once into the Windows certificate store with a
-  non-exportable key, because Windows TLS does not work reliably with in-memory keys. The app never loads that key.
-  RSA only: importing an EC key failed when this was tried, so one is refused with a clear message.
-- **Redaction:** one redactor in Core sits before every log line, exception message and front-end model.
-- **Network:** the only listener is the one-shot link listener on `127.0.0.1` with a random port. It serves one page
-  (Teller Connect is a JavaScript widget), accepts one callback with a checked state value, then shuts down.
+  Plaid's keys and tokens go into request bodies, and come out of answers, as bytes. The exception is the CLI's masked
+  prompt, which gives a string.
+- **Redaction:** one redactor in Core sits before every log line, exception message and front-end model. Of Plaid's
+  errors only the code is passed on.
+- **Network:** nothing listens, ever. Linking uses Plaid's Hosted Link: the browser opens Plaid's own page and the app
+  asks Plaid for the outcome. Only `https://*.plaid.com` pages are opened.
 - **Data at rest:** AES-GCM, key in the credential store, under `%APPDATA%/LeakFindr`, with separate folders for
   sandbox and live.
 - **Live mode** needs `--live` and refuses to start in a Claude Code session. Stores take a `RunContext`, and
@@ -78,9 +92,11 @@ enforce this.
 
 ```bash
 dotnet build LeakFindr.slnx
-dotnet test --solution LeakFindr.slnx           # unit, canary, architecture, headless UI; uses fake entries in the
-                                                # real Windows credential and certificate stores, then removes them
-dotnet run --project Src/LeakFindr.Cli -- version
+dotnet test --solution LeakFindr.slnx           # unit, canary, architecture, headless UI; puts fake entries in the real
+                                                # Windows credential store and removes them. PlaidSandboxTests run once
+                                                # sandbox keys are stored, and are skipped until then
+dotnet run --project Src/LeakFindr.Cli -- <setup|connect|reconnect|connections|accounts|sync|version>
+                                                # the sandbox, unless Matt adds the live option himself
 git config core.hooksPath .githooks             # once per clone: the gitleaks pre-commit hook
 node --test .claude/hooks/guard.test.mjs        # the guard's tests
 gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI does

@@ -5,6 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LeakFindr.Platform" />
+    <!-- Never a front end: that would let one make its own live RunContext (ArchitectureTests). -->
     <InternalsVisibleTo Include="LeakFindr.Core.Tests" />
+    <InternalsVisibleTo Include="LeakFindr.Platform.Tests" />
+    <InternalsVisibleTo Include="LeakFindr.Cli.Tests" />
   </ItemGroup>
 </Project>

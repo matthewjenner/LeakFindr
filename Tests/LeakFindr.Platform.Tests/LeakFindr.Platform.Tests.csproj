@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../LeakFindr.Core.Tests/Canary.cs" Link="Canary.cs" />
+    <Compile Include="../LeakFindr.Core.Tests/Fakes.cs" Link="Fakes.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Src/LeakFindr.Platform/LeakFindr.Platform.csproj" />

@@ -16,4 +16,8 @@ public static class SafeError
             parts.Add(e.GetType().Name + ": " + e.Message);
         return Redactor.Redact(string.Join(" <- ", parts));
     }
+
+    /// <summary>For a person: just the message when it was written for them, the technical description otherwise.</summary>
+    public static string ForUser(Exception error) =>
+        error is LeakFindrException ? Redactor.Redact(error.Message) : Describe(error);
 }

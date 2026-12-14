@@ -22,7 +22,7 @@ public sealed class RunContext
 
     public RunMode Mode { get; }
 
-    /// <summary>Keeps sandbox and live secrets, certificates and data apart.</summary>
+    /// <summary>Keeps sandbox and live secrets and data apart.</summary>
     public string Scope => Mode == RunMode.Live ? "live" : "sandbox";
 
     /// <param name="live">Live was asked for explicitly (<c>--live</c>).</param>
@@ -39,4 +39,4 @@ public sealed class RunContext
 }
 
 public sealed class LiveModeBlockedException()
-    : InvalidOperationException("Live mode does not run in a Claude Code session. Open your own terminal to use real accounts.");
+    : LeakFindrException("Live mode does not run in a Claude Code session. Open your own terminal to use real accounts.");

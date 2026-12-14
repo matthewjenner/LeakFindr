@@ -76,6 +76,28 @@ public sealed class ArchitectureTests
             .SelectMany(p => Violations(p, [("moving money", @"(?i)/(payments?|transfers?)\b|\b(payment|transfer)_?(initiation|create|intent)")]))
             .Should().BeEmpty();
 
+    /// <summary>Every Plaid endpoint the app may use. Adding one is a decision: some cost money, some use up connections.</summary>
+    [Fact]
+    public void OnlyTheseProviderEndpointsAreCalled()
+    {
+        string client = File.ReadAllText(RepositoryPaths.Resolve("Src/LeakFindr.Platform/Plaid/PlaidClient.cs"));
+        Regex.Matches(client, "\"(/[a-z_/]+)\"").Select(m => m.Groups[1].Value).Should().BeEquivalentTo(
+            "/link/token/create", "/link/token/get", "/item/public_token/exchange", "/accounts/get", "/transactions/sync");
+    }
+
+    [Fact]
+    public void NothingListensOnTheNetwork() =>
+        SharedProjects.Concat(FrontEnds)
+            .SelectMany(p => Violations(p, [("a listener", @"\b(Http|Tcp)Listener\b|\bKestrel\b|\bWebApplication\b|\.Listen\s*\(")]))
+            .Should().BeEmpty();
+
+    [Fact]
+    public void FrontEndsCannotSeeInsideTheSharedProjects()
+    {
+        foreach (string project in SharedProjects)
+            References(project, "InternalsVisibleTo").Should().NotContain(["LeakFindr", "leakfindr-cli"]);
+    }
+
     [Theory]
     [InlineData("using System.Net.Http;")]
     [InlineData("var c = new HttpClient();")]

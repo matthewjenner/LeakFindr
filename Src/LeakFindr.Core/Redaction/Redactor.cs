@@ -62,7 +62,7 @@ public static partial class Redactor
 
     // key=value, key: value and "key": "value", for the names secrets travel under.
     [GeneratedRegex(
-        @"(?<key>[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|signature|cookie)[""']?\s*[=:]\s*)(?:""[^""]*""|'[^']*'|[^\s,;&""']+)",
+        @"(?<key>[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|signature|cookie)[""']?\s*[=:]\s*)(?!<redacted>)(?:""[^""]*""|'[^']*'|[^\s,;&""']+)",
         RegexOptions.IgnoreCase)]
     private static partial Regex NamedSecret();
 
@@ -77,8 +77,8 @@ public static partial class Redactor
     [GeneratedRegex(@"\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b", RegexOptions.IgnoreCase)]
     private static partial Regex Email();
 
-    // Anything long that mixes letters and digits without a break: keys, hashes, base64.
-    [GeneratedRegex(@"(?<![A-Za-z0-9+/_=-])(?=[A-Za-z+/_=-]*[0-9])(?=[0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{32,}")]
+    // Anything long that mixes letters and digits without a break: keys, hashes, base64. Plaid's client IDs have 24.
+    [GeneratedRegex(@"(?<![A-Za-z0-9+/_=-])(?=[A-Za-z+/_=-]*[0-9])(?=[0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{24,}")]
     private static partial Regex LongToken();
 
     [GeneratedRegex(@"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")]

@@ -6,8 +6,14 @@ namespace LeakFindr.Tests;
 /// </summary>
 internal static class Canary
 {
-    private static readonly string Body = "canary" + "7q2x" + "9w4k";
-    public static readonly string Token = "test_" + "token_" + Body;
+    private static readonly string Body = "canary7q" + "-2x9w-4k1m-" + "8z3p5v6t";
+
+    /// <summary>Shaped like Plaid's access and public tokens, API secret and client ID.</summary>
+    public static readonly string Token = "access-" + "sandbox-" + Body;
+    public static readonly string PublicToken = "public-" + "sandbox-" + Body;
+    public static readonly string ApiSecret = string.Concat("c4a4a", "7f2e9", "b1d83", "c6057", "ae94f", "0b1d2");
+    public static readonly string ClientId = string.Concat("5fca", "4a7e", "91b0", "3d62", "c8f5", "a4e7");
+
     public static readonly string Card = string.Concat("4111", "1111", "1111", "1234");
     public static readonly string SpacedCard = string.Join(' ', "4111", "1111", "1111", "1234");
     public static readonly string DashedCard = string.Join('-', "4111", "1111", "1111", "1234");
@@ -17,7 +23,7 @@ internal static class Canary
     private static readonly string EncodedToken = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Token + ":"));
 
     public static readonly string[] All =
-        [Token, Body, Card, SpacedCard, DashedCard, Account, "CANARYKEYBODY", EncodedToken];
+        [Token, Body, PublicToken, ApiSecret, ClientId, Card, SpacedCard, DashedCard, Account, "CANARYKEYBODY", EncodedToken];
 
     /// <summary>Ways a careless message could carry every one of them.</summary>
     public static readonly string[] Leaks =
@@ -27,7 +33,9 @@ internal static class Canary
         "GET https://" + Token + ":@api.example.invalid/accounts failed",
         "GET https://api.example.invalid/accounts?access_token=" + Token + "&count=5 failed",
         "{\"accessToken\":\"" + Token + "\",\"id\":1}",
-        "enrollment " + Token,
+        "exchanged " + PublicToken + " for " + Token,
+        "keys " + ClientId + " and " + ApiSecret,
+        "{\"client_id\":\"" + ClientId + "\",\"secret\":\"" + ApiSecret + "\"}",
         "cards " + SpacedCard + " and " + DashedCard + " and " + Card,
         "account_number=" + Account + " acct" + Account,
         "could not parse " + Key,
