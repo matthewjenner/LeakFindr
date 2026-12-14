@@ -23,6 +23,7 @@ public sealed class PlaidClient : ITransactionProvider, IDisposable
     private const string LinkCreate = "/link/token/create";
     private const string LinkGet = "/link/token/get";
     private const string Exchange = "/item/public_token/exchange";
+    private const string ItemRemove = "/item/remove";
     private const string AccountsGet = "/accounts/get";
     private const string TransactionsSync = "/transactions/sync";
 
@@ -94,6 +95,9 @@ public sealed class PlaidClient : ITransactionProvider, IDisposable
             },
             ReadChanges,
             stop);
+
+    public Task RemoveAsync(SecretBytes access, CancellationToken stop) =>
+        PostAsync(ItemRemove, json => json.WriteString("access_token", access.Span), _ => true, stop);
 
     public void Dispose() => _http.Dispose();
 
@@ -190,6 +194,8 @@ public sealed class PlaidClient : ITransactionProvider, IDisposable
                 new ProviderException(ProviderProblem.NeedsReconnect, "The bank wants you to sign in again."),
             "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" =>
                 new ProviderException(ProviderProblem.RestartSync, "The transactions changed while they were being read."),
+            "ITEM_NOT_FOUND" =>
+                new ProviderException(ProviderProblem.AlreadyGone, "Plaid no longer knows this connection."),
             "INVALID_API_KEYS" =>
                 new ProviderException(ProviderProblem.Refused, "Plaid does not accept these keys. The sandbox and live each have their own secret."),
             _ => new ProviderException(ProviderProblem.Refused, $"Plaid refused the request ({code})."),
@@ -265,7 +271,8 @@ public sealed class PlaidClient : ITransactionProvider, IDisposable
             // Empty while Plaid is still preparing the first transactions: the same as no cursor.
             string.IsNullOrEmpty(cursor) ? null : cursor,
             root.GetProperty("has_more").GetBoolean(),
-            OptionalText(root, "transactions_update_status") is null or "HISTORICAL_UPDATE_COMPLETE");
+            // Plaid can say "complete" a moment before it hands out the first transactions. It gives no cursor then.
+            OptionalText(root, "transactions_update_status") == "HISTORICAL_UPDATE_COMPLETE" && !string.IsNullOrEmpty(cursor));
     }
 
     private static Transaction ReadTransaction(JsonElement t) => new(
@@ -278,7 +285,8 @@ public sealed class PlaidClient : ITransactionProvider, IDisposable
         OptionalText(t, "merchant_name"),
         OptionalText(t, "merchant_entity_id"),
         Object(t, "personal_finance_category") is { } category ? OptionalText(category, "primary") : null,
-        t.GetProperty("pending").GetBoolean());
+        t.GetProperty("pending").GetBoolean(),
+        Object(t, "personal_finance_category") is { } detail ? OptionalText(detail, "detailed") : null);
 
     private static string Text(JsonElement parent, string name) => OptionalText(parent, name) ?? throw new KeyNotFoundException();
 

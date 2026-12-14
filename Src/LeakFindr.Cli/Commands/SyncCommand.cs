@@ -1,14 +1,24 @@
+using System.ComponentModel;
 using System.Globalization;
 using LeakFindr.Core.Services;
 using Spectre.Console;
+using Spectre.Console.Cli;
 
 namespace LeakFindr.Cli.Commands;
 
-internal sealed class SyncCommand(IAnsiConsole console, OpenServices open) : ServiceCommand<LiveSettings>(console, open)
+internal sealed class SyncCommand(IAnsiConsole console, OpenServices open) : ServiceCommand<SyncCommand.Settings>(console, open)
 {
-    protected override async Task<int> RunAsync(AppServices services, LiveSettings settings, CancellationToken stop)
+    internal sealed class Settings : LiveSettings
     {
-        IReadOnlyList<SyncResult> results = await Output.Status().StartAsync("Fetching transactions...", _ => services.Sync.SyncAsync(stop));
+        [CommandOption("--all")]
+        [Description("Read every transaction again, not only what changed. Uses no connection.")]
+        public bool All { get; init; }
+    }
+
+    protected override async Task<int> RunAsync(AppServices services, Settings settings, CancellationToken stop)
+    {
+        IReadOnlyList<SyncResult> results = await Output.Status()
+            .StartAsync("Fetching transactions...", _ => services.Sync.SyncAsync(settings.All, stop));
         if (results.Count == 0)
         {
             Output.WriteLine("There are no connections yet. Run connect first.");

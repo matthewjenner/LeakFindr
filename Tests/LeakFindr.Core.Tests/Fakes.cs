@@ -14,7 +14,7 @@ internal sealed class FakeWorld
     {
         // "Live" here only turns on the rules for live; every part is a fake.
         Context = RunContext.Resolve(live, _ => null);
-        Services = new AppServices(Context, Provider, Secrets, Data, Counter, Browser, new InstantTime());
+        Services = new AppServices(Context, Provider, Secrets, Data, Counter, Browser, Files, new InstantTime());
     }
 
     public RunContext Context { get; }
@@ -23,6 +23,7 @@ internal sealed class FakeWorld
     public MemoryData Data { get; } = new();
     public MemoryCounter Counter { get; } = new();
     public FakeBrowser Browser { get; } = new();
+    public MemoryFiles Files { get; } = new();
     public AppServices Services { get; }
 
     /// <summary>Links and keeps a login, as a person would.</summary>
@@ -91,6 +92,18 @@ internal sealed class FakeProvider : ITransactionProvider
     public Task<ChangePage> GetChangesAsync(SecretBytes access, string? cursor, CancellationToken stop) =>
         Task.FromResult(Changes(cursor));
 
+    /// <summary>What happens on each removal, in order; null is success.</summary>
+    public Queue<ProviderProblem?> Removals { get; } = new();
+    public int Removed { get; private set; }
+
+    public Task RemoveAsync(SecretBytes access, CancellationToken stop)
+    {
+        if (Removals.TryDequeue(out ProviderProblem? problem) && problem is { } p)
+            throw new ProviderException(p, "synthetic");
+        Removed++;
+        return Task.CompletedTask;
+    }
+
     private static LinkSession Session() => new(Secret(Canary.Token), new Uri("https://secure.plaid.com/link/synthetic"));
 
     private static SecretBytes Secret(string value) => SecretBytes.TakeFrom(value.ToCharArray());
@@ -124,9 +137,33 @@ internal sealed class MemoryData : IDataStore
 
     public bool Broken { get; set; }
 
-    public AppData Load() => Stored;
+    public bool Unreadable { get; set; }
+
+    public bool Deleted { get; private set; }
+
+    public void Delete()
+    {
+        Deleted = true;
+        Unreadable = false;
+        Stored = AppData.Empty;
+    }
+
+    public AppData Load() => Unreadable ? throw new LeakFindrException("The data is damaged.") : Stored;
 
     public void Save(AppData data) => Stored = Broken ? throw new LeakFindrException("The disk is full.") : data;
+}
+
+internal sealed class MemoryFiles : LeakFindr.Core.Files.IUserFiles
+{
+    public Dictionary<string, string> Stored { get; } = [];
+
+    public string Read(string path) => Stored[path];
+
+    public string WriteNew(string path, string content)
+    {
+        Stored.Add(path, content);
+        return path;
+    }
 }
 
 internal sealed class MemoryCounter : IConnectionCounter

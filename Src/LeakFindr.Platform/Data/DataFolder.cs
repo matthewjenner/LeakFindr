@@ -29,6 +29,16 @@ public sealed class DataFolder
         File.Move(next, target, overwrite: true);
     }
 
+    /// <summary>Deletes a file, and what an interrupted <see cref="Replace"/> may have left of it.</summary>
+    internal void Delete(string name)
+    {
+        if (!Directory.Exists(Path))
+            return;
+        string target = System.IO.Path.Combine(Path, name);
+        File.Delete(target);
+        File.Delete(target + ".new");
+    }
+
     internal byte[]? Read(string name)
     {
         string file = System.IO.Path.Combine(Path, name);

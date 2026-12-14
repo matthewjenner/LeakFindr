@@ -82,7 +82,7 @@ public sealed class ArchitectureTests
     {
         string client = File.ReadAllText(RepositoryPaths.Resolve("Src/LeakFindr.Platform/Plaid/PlaidClient.cs"));
         Regex.Matches(client, "\"(/[a-z_/]+)\"").Select(m => m.Groups[1].Value).Should().BeEquivalentTo(
-            "/link/token/create", "/link/token/get", "/item/public_token/exchange", "/accounts/get", "/transactions/sync");
+            "/link/token/create", "/link/token/get", "/item/public_token/exchange", "/item/remove", "/accounts/get", "/transactions/sync");
     }
 
     [Fact]

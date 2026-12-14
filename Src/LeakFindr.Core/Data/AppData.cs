@@ -29,7 +29,8 @@ public sealed record Transaction(
     string? Merchant,
     string? MerchantId,
     string? Category,
-    bool Pending);
+    bool Pending,
+    string? DetailedCategory = null);
 
 /// <summary>Everything kept on disk, encrypted. No secrets: those are in the credential store.</summary>
 public sealed record AppData(
@@ -37,7 +38,14 @@ public sealed record AppData(
     IReadOnlyList<Account> Accounts,
     IReadOnlyList<Transaction> Transactions)
 {
+    /// <summary>The "connection" of imported accounts, which have none. It is no <see cref="Connection"/>, so it is never counted as one.</summary>
+    public const string ImportPrefix = "import/";
+
     public static AppData Empty { get; } = new([], [], []);
+
+    public string InstitutionOf(Account account) => account.ConnectionId == ImportPrefix
+        ? "Imported"
+        : Connections.FirstOrDefault(c => c.Id == account.ConnectionId)?.InstitutionName ?? "Unknown";
 
     public AppData WithConnection(Connection connection) =>
         this with { Connections = [.. Connections.Where(c => c.Id != connection.Id), connection] };
@@ -47,6 +55,12 @@ public sealed record AppData(
         Account[] fresh = [.. accounts.Select(a => new Account(a.Id, connectionId, a.Name, a.Type, a.LastFour))];
         HashSet<string> ids = [.. fresh.Select(a => a.Id)];
         return this with { Accounts = [.. Accounts.Where(a => !ids.Contains(a.Id)), .. fresh] };
+    }
+
+    public AppData WithoutTransactionsOf(string connectionId)
+    {
+        HashSet<string> accounts = [.. Accounts.Where(a => a.ConnectionId == connectionId).Select(a => a.Id)];
+        return this with { Transactions = [.. Transactions.Where(t => !accounts.Contains(t.AccountId))] };
     }
 
     /// <summary>Applies what changed since the last sync. Applying the same change twice does no harm.</summary>
@@ -75,4 +89,7 @@ public interface IDataStore
     AppData Load();
 
     void Save(AppData data);
+
+    /// <summary>Deletes everything on file.</summary>
+    void Delete();
 }

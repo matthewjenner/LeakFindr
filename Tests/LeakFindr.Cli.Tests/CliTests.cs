@@ -130,6 +130,43 @@ public sealed class CliTests
     }
 
     [Fact]
+    public async Task TheReportShowsRecurringChargesAndNoCanary()
+    {
+        _world.Provider.Changes = _ => FakeProvider.Page(
+        [
+            .. Enumerable.Range(0, 5).Select(i => FakeProvider.Purchase("s" + i, 15.49m) with { Date = new DateOnly(2026, 12, 5).AddMonths(-i) }),
+            .. Canary.Leaks.Select((leak, i) => FakeProvider.Purchase("l" + i, 50m + i) with { Merchant = leak, Description = leak }),
+        ]);
+        await RunAsync("connect");
+        await RunAsync("sync");
+        (int exit, string output) = await RunAsync("report");
+        exit.Should().Be(0);
+        output.Should().Contain("Synthetic Streaming").And.Contain("Monthly").And.Contain("$185.88");
+        Canary.AssertAbsent(output);
+    }
+
+    [Fact]
+    public async Task AStatementCanBeImported()
+    {
+        _world.Files.Stored["statement"] = "Date,Description,Type,Amount\n12/01/2026,SHOP,Purchase,5.00\n";
+        (int exit, string output) = await RunAsync("import", "statement");
+        exit.Should().Be(0);
+        output.Should().Contain("Apple Card: 1 transactions added");
+    }
+
+    [Fact]
+    public async Task NothingIsExportedOrRemovedWithoutAnAnswer()
+    {
+        // This console cannot answer questions.
+        await RunAsync("connect");
+        foreach (string[] command in new string[][] { ["export", "out.csv"], ["disconnect"], ["wipe"] })
+            (await RunAsync(command)).Exit.Should().Be(1);
+        _world.Files.Stored.Should().BeEmpty();
+        _world.Provider.Removed.Should().Be(0);
+        _world.Data.Stored.Connections.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task ABlockedLiveModeIsExplained()
     {
         (IAnsiConsole console, StringWriter writer) = TestConsole();

@@ -110,7 +110,7 @@ public sealed class PlaidClientTests
         ChangePage page = await plaid.Client().GetChangesAsync(access, "c0", Stop);
         page.AddedOrModified.Should().HaveCount(2);
         page.AddedOrModified[0].Should().Be(new Core.Data.Transaction(
-            "t1", "a1", new DateOnly(2026, 12, 1), 15.49m, "USD", "SYNTHETIC STREAM 123", "Synthetic Stream", "m1", "ENTERTAINMENT", false));
+            "t1", "a1", new DateOnly(2026, 12, 1), 15.49m, "USD", "SYNTHETIC STREAM 123", "Synthetic Stream", "m1", "ENTERTAINMENT", false, "X"));
         page.AddedOrModified[1].Amount.Should().Be(-100m);
         page.AddedOrModified[1].Date.Should().Be(new DateOnly(2026, 12, 3));
         page.Removed.Should().Equal("t0");
@@ -129,6 +129,23 @@ public sealed class PlaidClientTests
         page.NextCursor.Should().BeNull();
         page.Ready.Should().BeFalse();
         plaid.Sent.TryGetProperty("cursor", out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("\"HISTORICAL_UPDATE_COMPLETE\"", "c1", true)]
+    // Seen in the sandbox: complete, but without a cursor or any transactions, which came a moment later.
+    [InlineData("\"HISTORICAL_UPDATE_COMPLETE\"", "", false)]
+    [InlineData("\"INITIAL_UPDATE_COMPLETE\"", "c1", false)]
+    [InlineData("\"NOT_READY\"", "", false)]
+    [InlineData("\"TRANSACTIONS_UPDATE_STATUS_UNKNOWN\"", "c1", false)]
+    [InlineData("null", "c1", false)]
+    public async Task ALoginIsReadyOnlyWhenPlaidSaysSoAndGivesACursor(string status, string cursor, bool ready)
+    {
+        var plaid = new FakePlaid($$"""
+            {"added":[],"modified":[],"removed":[],"accounts":[],"next_cursor":"{{cursor}}","has_more":false,"transactions_update_status":{{status}} }
+            """);
+        using SecretBytes access = Secret(Canary.Token);
+        (await plaid.Client().GetChangesAsync(access, null, Stop)).Ready.Should().Be(ready);
     }
 
     [Theory]

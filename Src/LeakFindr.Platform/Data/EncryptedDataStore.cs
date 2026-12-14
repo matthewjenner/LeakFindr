@@ -67,6 +67,8 @@ public sealed class EncryptedDataStore(RunContext context, DataFolder folder, IS
         folder.Replace(FileName, file);
     }
 
+    public void Delete() => folder.Delete(FileName);
+
     private SecretBytes KeyForSaving()
     {
         if (secrets.Read(SecretNames.DataKey) is { } existing)

@@ -49,6 +49,13 @@ public sealed class TrialBudget(RunContext context, IConnectionCounter counter, 
             counter.Write(Math.Max(0, counter.Read() - 1));
     }
 
+    /// <summary>Before connections are removed: the count must not shrink with them.</summary>
+    internal void KeepAtLeast(int connections)
+    {
+        if (Applies && counter.Read() < connections)
+            counter.Write(connections);
+    }
+
     /// <summary>Sets the count to what Plaid's dashboard shows.</summary>
     public void Correct(int used)
     {

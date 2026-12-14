@@ -29,6 +29,26 @@ public sealed class SyncServiceTests
     }
 
     [Fact]
+    public async Task ReadingEverythingAgainReplacesWhatWasThere()
+    {
+        FakeWorld world = await ConnectedAsync();
+        world.Provider.Changes = _ => FakeProvider.Page([FakeProvider.Purchase("old"), FakeProvider.Purchase("kept")]);
+        await world.Services.Sync.SyncAsync(Stop);
+        Transaction imported = FakeProvider.Purchase("imported") with { AccountId = "import/CARD" };
+        world.Data.Stored = world.Data.Stored.WithChanges([imported], []);
+        string? asked = "not asked";
+        world.Provider.Changes = cursor =>
+        {
+            asked = cursor;
+            return FakeProvider.Page([FakeProvider.Purchase("kept", 7m)]);
+        };
+        await world.Services.Sync.SyncAsync(everything: true, Stop);
+        asked.Should().BeNull();
+        world.Data.Stored.Transactions.Select(t => t.Id).Should().BeEquivalentTo("imported", "kept");
+        world.Provider.Exchanges.Should().Be(1);
+    }
+
+    [Fact]
     public async Task APendingPurchaseIsReplacedWhenItPosts()
     {
         FakeWorld world = await ConnectedAsync();

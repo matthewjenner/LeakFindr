@@ -23,25 +23,32 @@ public sealed class SyncService(ITransactionProvider provider, ISecretStore secr
 {
     private const int MaxRestarts = 3;
 
-    public async Task<IReadOnlyList<SyncResult>> SyncAsync(CancellationToken stop)
+    public Task<IReadOnlyList<SyncResult>> SyncAsync(CancellationToken stop) => SyncAsync(everything: false, stop);
+
+    /// <param name="everything">Read all transactions again instead of only what changed. Uses no connection.</param>
+    public async Task<IReadOnlyList<SyncResult>> SyncAsync(bool everything, CancellationToken stop)
     {
         await AdoptOrphansAsync(stop);
         var results = new List<SyncResult>();
         foreach (Connection connection in data.Load().Connections)
-            results.Add(await SyncAsync(connection, stop));
+            results.Add(await SyncAsync(connection, everything, stop));
         return results;
     }
 
-    private async Task<SyncResult> SyncAsync(Connection connection, CancellationToken stop)
+    private async Task<SyncResult> SyncAsync(Connection connection, bool everything, CancellationToken stop)
     {
         string institution = Redactor.Redact(connection.InstitutionName);
         try
         {
             using SecretBytes access = secrets.Read(SecretNames.Access(connection.Id))
                 ?? throw new LeakFindrException("Its access token is missing from the credential store.");
-            Changes changes = await ReadAsync(access, connection.Cursor, stop);
+            Changes changes = await ReadAsync(access, everything ? null : connection.Cursor, stop);
+            AppData before = data.Load();
+            // The old ones go only now that the new ones are here, and not if the provider has none ready.
+            if (everything && changes.AddedOrModified.Count > 0)
+                before = before.WithoutTransactionsOf(connection.Id);
             // Cursor and transactions are saved together, so a crash can only mean reading the same changes again.
-            data.Save(data.Load()
+            data.Save(before
                 .WithAccounts(connection.Id, changes.Accounts)
                 .WithChanges(changes.AddedOrModified, changes.Removed)
                 .WithConnection(connection with { Cursor = changes.Cursor, NeedsReconnect = false }));

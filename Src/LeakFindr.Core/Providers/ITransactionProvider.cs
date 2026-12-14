@@ -22,6 +22,9 @@ public interface ITransactionProvider
 
     /// <summary>One page of what changed since a cursor (null: everything).</summary>
     Task<ChangePage> GetChangesAsync(SecretBytes access, string? cursor, CancellationToken stop);
+
+    /// <summary>Ends access for good. On Plaid's trial this does not give the connection back.</summary>
+    Task RemoveAsync(SecretBytes access, CancellationToken stop);
 }
 
 /// <param name="Page">The provider's own page, where the person signs in. The app never sees bank credentials.</param>
@@ -81,6 +84,9 @@ public enum ProviderProblem
 
     /// <summary>The data changed while it was being read: start again from the first cursor.</summary>
     RestartSync,
+
+    /// <summary>The provider no longer knows this connection: access has already ended.</summary>
+    AlreadyGone,
 }
 
 public sealed class ProviderException(ProviderProblem problem, string message) : LeakFindrException(message)

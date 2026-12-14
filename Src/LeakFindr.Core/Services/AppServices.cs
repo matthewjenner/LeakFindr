@@ -1,5 +1,7 @@
 using LeakFindr.Core.Data;
+using LeakFindr.Core.Files;
 using LeakFindr.Core.Providers;
+using LeakFindr.Core.Reports;
 using LeakFindr.Core.Secrets;
 
 namespace LeakFindr.Core.Services;
@@ -14,6 +16,7 @@ public sealed class AppServices
         IDataStore data,
         IConnectionCounter counter,
         IBrowser browser,
+        IUserFiles files,
         TimeProvider time)
     {
         Mode = context.Mode;
@@ -22,6 +25,10 @@ public sealed class AppServices
         Connect = new ConnectService(provider, secrets, data, Budget, browser, time);
         Accounts = new AccountsService(data);
         Sync = new SyncService(provider, secrets, data, time);
+        Reports = new ReportService(data, time);
+        Import = new ImportService(data, files);
+        Export = new ExportService(data, files, time);
+        Removal = new RemovalService(provider, secrets, data, Budget);
     }
 
     public RunMode Mode { get; }
@@ -35,4 +42,12 @@ public sealed class AppServices
     public AccountsService Accounts { get; }
 
     public SyncService Sync { get; }
+
+    public ReportService Reports { get; }
+
+    public ImportService Import { get; }
+
+    public ExportService Export { get; }
+
+    public RemovalService Removal { get; }
 }

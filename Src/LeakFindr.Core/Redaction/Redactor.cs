@@ -45,7 +45,7 @@ public static partial class Redactor
     }
 
     // Also a block that was cut off before its END line.
-    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]+-----.*?(-----END [A-Z0-9 ]+-----|\z)", RegexOptions.Singleline)]
+    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]+-----.*?(-----END [A-Z0-9 ]+-----|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex PemBlock();
 
     [GeneratedRegex(@"(?<key>\b(?:proxy-)?authorization[""']?\s*[:=]\s*)[^\r\n]+", RegexOptions.IgnoreCase)]

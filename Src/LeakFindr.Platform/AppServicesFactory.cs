@@ -22,6 +22,7 @@ public static class AppServicesFactory
             new EncryptedDataStore(context, folder, secrets),
             new FileConnectionCounter(folder),
             new SystemBrowser(),
+            new UserFiles(),
             TimeProvider.System);
     }
 }

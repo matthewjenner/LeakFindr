@@ -36,6 +36,11 @@ internal static class CliApp
             config.AddCommand<ConnectionsCommand>("connections").WithDescription("Show the connections and how many trial connections are left.");
             config.AddCommand<AccountsCommand>("accounts").WithDescription("List the connected accounts.");
             config.AddCommand<SyncCommand>("sync").WithDescription("Fetch new transactions.");
+            config.AddCommand<ReportCommand>("report").WithDescription("Show recurring charges and where the money goes.");
+            config.AddCommand<ImportCommand>("import").WithDescription("Add a card's exported CSV, such as Apple Card. Uses no connection.");
+            config.AddCommand<ExportCommand>("export").WithDescription("Write the transactions to an unencrypted CSV file.");
+            config.AddCommand<DisconnectCommand>("disconnect").WithDescription("End access to one connection and delete its data.");
+            config.AddCommand<WipeCommand>("wipe").WithDescription("End all access and delete all data and keys.");
             config.AddCommand<VersionCommand>("version").WithDescription("Print LeakFindr's version.");
         });
         using var stop = new CancellationTokenSource();

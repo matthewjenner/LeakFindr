@@ -26,13 +26,13 @@ endpoint is ever called or included. (The original plan was Teller, which withdr
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status: **checkpoint 4, Plaid in the CLI.** Built against scripted answers; not yet run against Plaid's sandbox. The App
-is an empty shell. Work stops at each checkpoint until Matt approves.
+Status: **checkpoint 5, the whole CLI.** Proven against Plaid's sandbox, including a bank that signs in on its own site
+(OAuth). Not yet used live. The App is an empty shell. Work stops at each checkpoint until Matt approves.
 
 1. Plan (done)
 2. Security scaffolding (done)
 3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests (done)
-4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI
+4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI (done)
 5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI
 6. Avalonia app
 
@@ -50,6 +50,18 @@ Plaid's trial allows **10 live connections ("Items") in total, ever**. Removing 
 - A stored token with no connection on file (a crash) is adopted by the next sync, not linked again.
 - Try every linking change in the sandbox first. The sandbox is unlimited and is not counted.
 - Only the endpoints listed in `ArchitectureTests` are called. Others can cost money (balance refresh, recurring).
+
+## Reports
+
+- Amounts follow Plaid: positive is money out. Imports are converted to that.
+- Transfers between own accounts and card payments are not spending (`Spending.IsMovement`), or the same money would
+  count twice. The report says how much it left out.
+- Recurring charges are looked for in everything on file (`RecurringDetector`): one merchant, similar amounts, a steady
+  rhythm. Bills whose amount varies count when they come like clockwork.
+- Redact text before changing it in any other way (case, trimming words): changed text can slip past the redactor.
+- Imports (`CardStatement`) find columns by name and take the sign from the Type column. A file that does not fit is
+  refused whole, and errors name the row but never quote it. Importing overlapping files adds nothing twice.
+- Removal order is always: revoke at Plaid, then the token, then the data. What cannot be revoked is kept.
 
 ## Layout
 
@@ -95,7 +107,7 @@ dotnet build LeakFindr.slnx
 dotnet test --solution LeakFindr.slnx           # unit, canary, architecture, headless UI; puts fake entries in the real
                                                 # Windows credential store and removes them. PlaidSandboxTests run once
                                                 # sandbox keys are stored, and are skipped until then
-dotnet run --project Src/LeakFindr.Cli -- <setup|connect|reconnect|connections|accounts|sync|version>
+dotnet run --project Src/LeakFindr.Cli -- <command>   # --help lists them
                                                 # the sandbox, unless Matt adds the live option himself
 git config core.hooksPath .githooks             # once per clone: the gitleaks pre-commit hook
 node --test .claude/hooks/guard.test.mjs        # the guard's tests

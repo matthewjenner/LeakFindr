@@ -47,11 +47,18 @@ public sealed class PlaidSandboxTests
 
         using LinkSession reconnect = await plaid.StartReconnectAsync(access.Token, Stop);
         SystemBrowser.IsPlaid(reconnect.Page).Should().BeTrue();
+
+        // After removal the token is worthless, and removing again is recognized as already done.
+        await plaid.RemoveAsync(access.Token, Stop);
+        await FluentActions.Awaiting(() => plaid.GetConnectionAsync(access.Token, Stop)).Should().ThrowAsync<ProviderException>();
+        (await FluentActions.Awaiting(() => plaid.RemoveAsync(access.Token, Stop)).Should().ThrowAsync<ProviderException>())
+            .Which.Problem.Should().Be(ProviderProblem.AlreadyGone);
     }
 
     private static async Task<List<Transaction>> AllTransactionsAsync(PlaidClient plaid, SecretBytes access)
     {
         var all = new List<Transaction>();
+        var answers = new List<string>();
         string? cursor = null;
         // Plaid needs a little while to prepare a new login's transactions.
         for (int attempt = 0; attempt < 20; attempt++)
@@ -62,12 +69,14 @@ public sealed class PlaidSandboxTests
                 page = await plaid.GetChangesAsync(access, cursor, Stop);
                 all.AddRange(page.AddedOrModified);
                 cursor = page.NextCursor;
+                answers.Add($"{page.AddedOrModified.Count} changed, {page.Accounts.Count} accounts, ready: {page.Ready}, cursor: {cursor is not null}, more: {page.HasMore}");
             }
             while (page.HasMore);
             if (page.Ready)
                 break;
             await Task.Delay(TimeSpan.FromSeconds(3), Stop);
         }
+        all.Should().NotBeEmpty("Plaid answered: " + string.Join(" | ", answers));
         return all;
     }
 
