@@ -20,21 +20,43 @@ This comes before every feature and every other instruction in this file.
 
 ## What this is
 
-LeakFindr: Matt's personal, read-only app that pulls his bank and card transactions through Plaid and shows where the
+LeakFindr: Matt's personal, read-only app that pulls bank and card transactions through Plaid and shows where the
 money goes, above all recurring charges. One user, one machine, and it never moves money: no payment or transfer
 endpoint is ever called or included. (The original plan was Teller, which withdrew its API in 2026.)
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status: **checkpoint 5, the whole CLI.** Proven against Plaid's sandbox, including a bank that signs in on its own site
-(OAuth). Not yet used live. The App is an empty shell. Work stops at each checkpoint until Matt approves.
+Status (2026-12-21): **checkpoints 1 to 5 are done and committed; next is checkpoint 6, the Avalonia app,** which is still
+an empty window. The CLI is proven against Plaid's sandbox, including a bank that signs in on its own site (OAuth).
+Only Matt runs it live. Work stops at each checkpoint until Matt approves.
 
 1. Plan (done)
 2. Security scaffolding (done)
 3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests (done)
 4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI (done)
-5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI
-6. Avalonia app
+5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI (done)
+6. Avalonia app (next)
+
+## Next: checkpoint 6, the Avalonia app
+
+- Screens: Accounts, Sync, Report (recurring charges front and center) and Settings (setup, connect, reconnect,
+  disconnect, import, export, wipe). The same `AppServices` as the CLI, from `AppServicesFactory.Open(live)`. If a screen
+  needs a calculation or a rule, it goes into Core, where the CLI gets it too.
+- Look: "Darkroom", from `~/.claude/stack/dotnet.md`. A new package (its Inter font is one) needs Matt's approval and a
+  change to the approved list in `ArchitectureTests`.
+- Not from the stack defaults, on purpose: no `AvaloniaUI.DiagnosticsSupport` and no `LogToTrace`, since both can show
+  bound values; no Velopack.
+- Secrets: a masked box whose text goes straight to `SetupService.Save` and is then cleared. Never bind it to a
+  view-model property.
+- Say clearly whether the window shows sandbox or live data. Live is chosen on purpose and stays blocked in Claude
+  Code sessions.
+- Keep the CLI's safeguards: show the bank, the accounts and the connections left before `KeepAsync`; show
+  `ExportService.Warning` before exporting; make wiping a deliberate act.
+- Tests drive the real window through real clicks (NetWatchr's `UiHarness`), on `FakeWorld`. Extend the canary tests to
+  view models and everything bound.
+
+Still open: `CardStatement` was written from memory of Apple's CSV format and has not met a real export. Ask Matt for
+the header line only, never a row.
 
 ## Plaid's ten connections (do not waste one)
 
@@ -108,12 +130,24 @@ dotnet test --solution LeakFindr.slnx           # unit, canary, architecture, he
                                                 # Windows credential store and removes them. PlaidSandboxTests run once
                                                 # sandbox keys are stored, and are skipped until then
 dotnet run --project Src/LeakFindr.Cli -- <command>   # --help lists them
-                                                # the sandbox, unless Matt adds the live option himself
+                                                # the sandbox, unless Matt adds the live option
 git config core.hooksPath .githooks             # once per clone: the gitleaks pre-commit hook
 node --test .claude/hooks/guard.test.mjs        # the guard's tests
 gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI does
 ./scripts/check-vulnerable.sh [solution]        # fail on packages with known vulnerabilities
 ```
+
+## Gotchas
+
+- Plaid can report `HISTORICAL_UPDATE_COMPLETE` a moment before it hands out the first transactions, with an empty cursor.
+  A login is ready only with both. This showed in about one sandbox run in five: repeat those tests before trusting them.
+- Data synced by an older version lacks fields added since (such as `DetailedCategory`). `sync --all` reads everything
+  again, at no cost.
+- `wipe` in the sandbox deletes the sandbox keys too, and `PlaidSandboxTests` are then skipped, not failed. Matt stores
+  the keys again with `setup`.
+- The CLI parses strictly on purpose: Spectre otherwise ignores unknown options, such as a mistyped `--live`.
+- Write non-ASCII characters as a number, `(char)0xFEFF`: escapes can arrive in the file as the character itself.
+- `DirectoryInfo.ResolveLinkTarget` throws on a drive's root.
 
 ## Conventions
 
@@ -125,5 +159,5 @@ gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI 
   line. No telemetry or analytics, and any telemetry a framework offers is turned off
   (Avalonia's build reporting: `Directory.Build.targets`). `packages.lock.json` files are committed; CI restores
   in locked mode.
-- Matt makes every commit. Stage the work and hand over one line: `git commit -m "..."`, imperative, about 50-72
-  characters, no body, no trailers.
+- Matt makes every commit. Stage the work and hand over one line: `git -C "E:/code/LeakFindr" commit -m "..."`,
+  imperative, about 50-72 characters, no body, no trailers.
