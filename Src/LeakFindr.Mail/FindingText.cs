@@ -1,0 +1,50 @@
+using System.Globalization;
+
+namespace LeakFindr.Mail;
+
+/// <summary>How findings read, the same wherever they are shown.</summary>
+public static class FindingText
+{
+    public static string Describe(SubscriptionFound found)
+    {
+        string price = found.Price is null ? "price not clear" : found.Price.ToString();
+        string rhythm = found.Rhythm == Rhythm.Unknown ? "" : " " + found.Rhythm.ToString().ToLowerInvariant();
+        string next = found.Next is null ? "" : (found.NextIsGuess ? ", next about " : ", next ") + Day(found.Next);
+        return price + rhythm + next + ", last mail " + Day(found.LastMail);
+    }
+
+    public static string Why(SubscriptionFound found) => found switch
+    {
+        { Doubt: not Doubt.None } => Warning(found.Doubt),
+        { Canceled: true } => "Looks canceled already.",
+        { Reason: SubscriptionReason.TrialEnds } => "A trial is ending.",
+        { Reason: SubscriptionReason.SteadyReceipts } => "Receipts for the same amount keep coming.",
+        _ => "Its mail says that it renews.",
+    };
+
+    public static string Describe(JunkFound found) =>
+        $"{found.Messages} {(found.Messages == 1 ? "message" : "messages")}, about {Math.Max(1, Math.Round(found.PerMonth)).ToString(CultureInfo.InvariantCulture)} a month, last {Day(found.LastMail)}";
+
+    public static string Advice(JunkFound found) => found switch
+    {
+        { Doubt: not Doubt.None } => Warning(found.Doubt),
+        { CanUnsubscribe: false } => "Offers no way to unsubscribe: block it.",
+        { HasAccount: true } => "Unsubscribe. You also seem to have an account there, which stays.",
+        _ => "Unsubscribe.",
+    };
+
+    public static string Describe(Priority priority) => priority switch
+    {
+        Priority.First => "Move first: money, health, phone, or what guards other accounts",
+        Priority.Soon => "Then: they charge you or have a password",
+        _ => "Whenever you like",
+    };
+
+    public static string Describe(AccountFound found) => "last wrote to the old address " + Day(found.LastMail);
+
+    private static string Warning(Doubt doubt) => doubt == Doubt.FailedCheck
+        ? "SUSPICIOUS: it did not come from who it says. Click nothing in it, and block it."
+        : "SUSPICIOUS: a company does not bill from a personal address. Click nothing in it, and block it.";
+
+    private static string Day(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "unknown";
+}

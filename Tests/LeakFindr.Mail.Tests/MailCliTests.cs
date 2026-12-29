@@ -5,6 +5,8 @@ namespace LeakFindr.Mail.Tests;
 /// <summary>A real folder with made-up messages, read by the command as Matt runs it.</summary>
 public sealed class MailCliTests : IDisposable
 {
+    private static readonly DateOnly Today = new(2026, 12, 29);
+
     private readonly string _folder = Directory.CreateTempSubdirectory("LeakFindr.Mail.Tests").FullName;
 
     [Fact]
@@ -26,8 +28,24 @@ public sealed class MailCliTests : IDisposable
     public void TheMailIsListedOnlyWhenAskedFor()
     {
         Save("one", new MadeUpMessage().Write());
-        Run(_folder, "--show").Output.Should().Contain("do not share this part")
+        Run(_folder, "--mail").Output.Should().Contain("do not share this part")
             .And.Contain("Your subscription renews soon").And.Contain(MadeUpMessage.Sender).And.Contain(MadeUpMessage.Recipient);
+    }
+
+    [Fact]
+    public void TheListsAreShownAndTheOldAddressIsAskedFor()
+    {
+        Save("one", new MadeUpMessage().Write());
+        (int exit, string output) = Run(["not an address", " " + MadeUpMessage.Recipient + " "], _folder, "--show");
+        exit.Should().Be(0);
+        output.Should().Contain("That is not a mail address").And.Contain("do not share this part")
+            .And.Contain("SUBSCRIPTIONS: 1").And.Contain("$15.49, next 2027-01-01, last mail 2026-12-01")
+            .And.Contain("[ ] Example Streaming <example.com>")
+            .And.Contain("Accounts to move: 1. Moved already: 0.");
+        string counts = output[output.IndexOf("END OF YOUR MAIL", StringComparison.Ordinal)..];
+        counts.Should().NotContain("example.com").And.NotContain("Streaming");
+
+        Run([""], _folder, "--show").Output.Should().Contain("SUBSCRIPTIONS: 1").And.NotContain("ACCOUNTS TO MOVE");
     }
 
     [Fact]
@@ -51,7 +69,7 @@ public sealed class MailCliTests : IDisposable
     {
         Save("one", new MadeUpMessage().Write());
         var output = new StringWriter();
-        int exit = MailCli.Run([_folder], output, f => MailFolder.Read(f, name => name == variable ? "1" : null, CancellationToken.None));
+        int exit = MailCli.Run([_folder], output, f => MailFolder.Read(f, name => name == variable ? "1" : null, CancellationToken.None), () => null, Today);
         exit.Should().Be(1);
         output.ToString().Should().StartWith("error: Mail is not read in a Claude Code session.");
     }
@@ -69,7 +87,7 @@ public sealed class MailCliTests : IDisposable
     public void AnUnexpectedErrorIsNotQuoted()
     {
         var output = new StringWriter();
-        MailCli.Run([_folder], output, _ => throw new InvalidOperationException("from " + MadeUpMessage.Sender)).Should().Be(1);
+        MailCli.Run([_folder], output, _ => throw new InvalidOperationException("from " + MadeUpMessage.Sender), () => null, Today).Should().Be(1);
         output.ToString().Trim().Should().Be("error: InvalidOperationException");
     }
 
@@ -82,11 +100,14 @@ public sealed class MailCliTests : IDisposable
         return path;
     }
 
-    private static (int Exit, string Output) Run(params string[] args)
+    private static (int Exit, string Output) Run(params string[] args) => Run([], args);
+
+    private static (int Exit, string Output) Run(string[] answers, params string[] args)
     {
         var output = new StringWriter();
+        var typed = new Queue<string>(answers);
         // The tests may themselves run in a Claude session, where only made-up mail like this is read.
-        int exit = MailCli.Run(args, output, folder => MailFolder.Read(folder, _ => null, CancellationToken.None));
+        int exit = MailCli.Run(args, output, folder => MailFolder.Read(folder, _ => null, CancellationToken.None), () => typed.TryDequeue(out string? line) ? line : null, Today);
         return (exit, output.ToString());
     }
 }

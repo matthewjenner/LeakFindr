@@ -75,10 +75,14 @@ Rules:
 - The program does the finding; Matt does the canceling, unsubscribing and moving.
 - Limit to state plainly: none of this protects against malware running as the same Windows user.
 
-Steps, each shown to Matt: guard change (done), `.msg` reader (built; Matt tries it on real mail and says only whether it
-worked), detection, window and launcher, then an attempt to run it in a Windows AppContainer without network access.
+Steps, each shown to Matt: guard change (done), `.msg` reader (done; it read real newsletters), detection (built; Matt
+tries it on real mail), window and launcher, then an attempt to run it in a Windows AppContainer without network access.
 
-- `leakfindr-mail-cli <folder>` prints counts that are safe to share; `--show` lists the mail, for Matt only.
+- `leakfindr-mail-cli <folder>` prints counts that are safe to share. `--show` adds the three lists and asks for the old
+  address (asked, not an argument: a shell keeps those), `--mail` lists every message. Both are for Matt only.
+- `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
+  subject, since advertising is full of "renews" and "your account".
+- `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.
 - `MailFolder` refuses to read in a Claude Code session, as live mode does. Tests use `MadeUpMessage`, written by Windows'
   own code for the format, so the reader is not tested against our own idea of it.
 - `CompoundFile` checks every number in a file before using it. Keep it so: the files come from strangers.

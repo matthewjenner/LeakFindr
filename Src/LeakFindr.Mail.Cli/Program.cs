@@ -9,33 +9,50 @@ internal static class Program
     {
         // Subjects are full of characters that the console's own encoding does not have.
         Console.OutputEncoding = Encoding.UTF8;
-        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder));
+        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
     }
 }
 
 /// <summary>
-/// Says how much of the saved mail could be understood. The counts hold nothing from the mail, so they can be shared;
-/// what the messages say is shown only when asked for.
+/// Says how much of the saved mail could be understood, and what was found. The counts hold nothing from the mail, so
+/// they can be shared; anything from the messages is shown only when asked for.
 /// </summary>
 internal static class MailCli
 {
     private const string Show = "--show";
+    private const string ShowMail = "--mail";
 
-    public static int Run(string[] args, TextWriter output, Func<string, MailFolderContent> read)
+    /// <param name="ask">Reads one line from the person at the keyboard.</param>
+    public static int Run(string[] args, TextWriter output, Func<string, MailFolderContent> read, Func<string?> ask, DateOnly today)
     {
-        string[] folders = [.. args.Where(a => a != Show)];
+        string[] folders = [.. args.Where(a => a is not (Show or ShowMail))];
         if (folders.Length != 1 || folders[0].StartsWith('-'))
         {
-            output.WriteLine("Usage: leakfindr-mail-cli <folder> [--show]");
-            output.WriteLine("Counts what could be read from the messages in a folder. --show also lists them, for your eyes only.");
+            output.WriteLine("Usage: leakfindr-mail-cli <folder> [--show] [--mail]");
+            output.WriteLine("Counts what could be read from the messages in a folder. For your eyes only:");
+            output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
+            output.WriteLine("  --mail  lists every message");
             return 1;
         }
         try
         {
             MailFolderContent content = read(folders[0]);
-            if (args.Contains(Show))
-                List(content.Messages, output);
+            bool show = args.Contains(Show), showMail = args.Contains(ShowMail);
+            string? oldAddress = show && content.Messages.Count > 0 ? AskOldAddress(output, ask) : null;
+            Findings found = Findings.From(content.Messages, oldAddress, today);
+            if (show || showMail)
+            {
+                output.WriteLine("YOUR MAIL: do not share this part.");
+                if (showMail)
+                    List(content.Messages, output);
+                if (show)
+                    List(found, oldAddress is not null, output);
+                output.WriteLine();
+                output.WriteLine("END OF YOUR MAIL. The counts below are safe to share.");
+                output.WriteLine();
+            }
             Count(content, output);
+            Count(found, oldAddress is not null, output);
             return content.Messages.Count > 0 ? 0 : 1;
         }
         catch (MailFileException error)
@@ -50,9 +67,67 @@ internal static class MailCli
         return 1;
     }
 
+    // Asked rather than given on the command line, which the shell would keep in its history.
+    private static string? AskOldAddress(TextWriter output, Func<string?> ask)
+    {
+        output.WriteLine("Which old address do you want to move accounts away from? It is not stored. Enter skips this.");
+        while (true)
+        {
+            string? answer = ask()?.Trim();
+            if (string.IsNullOrEmpty(answer))
+                return null;
+            if (answer.IndexOf('@') is > 0 and int at && at < answer.Length - 1 && !answer.Contains(' '))
+                return answer;
+            output.WriteLine("That is not a mail address. Try again, or press Enter to skip.");
+        }
+    }
+
+    private static void List(Findings found, bool withAccounts, TextWriter output)
+    {
+        Title("SUBSCRIPTIONS", found.Subscriptions.Count);
+        foreach (SubscriptionFound subscription in found.Subscriptions)
+            Item(subscription.Name, subscription.From, FindingText.Describe(subscription), FindingText.Why(subscription));
+        Title("JUNK, the most frequent first", found.Junk.Count);
+        foreach (JunkFound junk in found.Junk)
+            Item(junk.Name, junk.From, FindingText.Describe(junk), FindingText.Advice(junk));
+        if (!withAccounts)
+            return;
+        Title("ACCOUNTS TO MOVE. Five at a time is plenty", found.Accounts.Count);
+        foreach (IGrouping<Priority, AccountFound> group in found.Accounts.GroupBy(a => a.Priority))
+        {
+            output.WriteLine();
+            output.WriteLine("  " + FindingText.Describe(group.Key));
+            foreach (AccountFound account in group)
+                output.WriteLine($"    [ ] {account.Name} <{account.From}>, {FindingText.Describe(account)}");
+        }
+        Title("SEEM TO BE MOVED ALREADY", found.Moved.Count);
+        foreach (AccountFound account in found.Moved)
+            output.WriteLine($"    [x] {account.Name} <{account.From}>");
+
+        void Title(string title, int count)
+        {
+            output.WriteLine();
+            output.WriteLine($"{title}: {count}");
+        }
+
+        void Item(string name, string from, string facts, string advice)
+        {
+            output.WriteLine();
+            output.WriteLine($"  {name} <{from}>");
+            output.WriteLine("    " + facts);
+            output.WriteLine("    " + advice);
+        }
+    }
+
+    private static void Count(Findings found, bool withAccounts, TextWriter output)
+    {
+        output.WriteLine($"Subscriptions found: {found.Subscriptions.Count}. Senders of junk: {found.Junk.Count}.");
+        if (withAccounts)
+            output.WriteLine($"Accounts to move: {found.Accounts.Count}. Moved already: {found.Moved.Count}.");
+    }
+
     private static void List(IReadOnlyList<MailMessage> messages, TextWriter output)
     {
-        output.WriteLine("YOUR MAIL: do not share this part.");
         foreach (MailMessage message in messages.OrderByDescending(m => m.Date))
         {
             output.WriteLine();
@@ -61,9 +136,6 @@ internal static class MailCli
             output.WriteLine("  Date:    " + message.Date?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
             output.WriteLine("  Subject: " + message.Subject);
         }
-        output.WriteLine();
-        output.WriteLine("END OF YOUR MAIL. The counts below are safe to share.");
-        output.WriteLine();
     }
 
     private static void Count(MailFolderContent content, TextWriter output)
