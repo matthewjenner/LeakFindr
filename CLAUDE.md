@@ -26,9 +26,9 @@ endpoint is ever called or included. (The original plan was Teller, which withdr
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status (2026-12-29): **checkpoints 1 to 6 are done and committed; checkpoint 7, email, is approved and under way.** The
-CLI is proven against Plaid's sandbox, including a bank that signs in on its own site (OAuth); the app so far only on
-fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves.
+Status (2026-12-29): **checkpoints 1 to 7 are done; nothing further is planned.** The CLI is proven against Plaid's
+sandbox, including a bank that signs in on its own site (OAuth); the bank app so far only on fakes; the mail program, in
+its Windows sandbox, on Matt's real mail. Only Matt runs them live. New work stops at each checkpoint until Matt approves.
 
 1. Plan (done)
 2. Security scaffolding (done)
@@ -36,7 +36,7 @@ fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves
 4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI (done)
 5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI (done)
 6. Avalonia app (done)
-7. Email, as a separate program (under way)
+7. Email, as a separate program in a Windows sandbox, and a launcher for both (done)
 
 ## The app
 
@@ -55,9 +55,9 @@ fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves
 - Tests click through the real window (`UiHarness`) on `FakeWorld`; `AssertNoCanary` reads the screen and every view model.
   `LEAKFINDR_SHOTS=<folder>` makes them draw the screens with made-up data.
 
-## Now: checkpoint 7, email
+## The mail program
 
-Approved by Matt on 2026-12-29. A separate program, run once in a while, that reads messages Matt has saved from classic
+A separate program, run once in a while, that reads messages Matt has saved from classic
 Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) and answers three questions:
 
 1. **Subscriptions to cancel:** price, rhythm, last mail, next renewal, and why it was flagged.
@@ -83,8 +83,7 @@ Rules:
 - The program does the finding; Matt does the canceling, unsubscribing and moving.
 - Limit to state plainly: none of this protects against malware running as the same Windows user.
 
-Steps, each shown to Matt: guard change (done), `.msg` reader (done; it read real newsletters), detection (done; tried on real
-mail), window and launcher (done), the sandbox (built; Matt tries it on real mail).
+How it is built:
 
 - `leakfindr-mail-cli [folder]` prints counts that are safe to share. `--show` adds the three lists, `--mail` lists every
   message; both are for Matt only. It uses the saved settings, and asks for the address when there is none (it is not
