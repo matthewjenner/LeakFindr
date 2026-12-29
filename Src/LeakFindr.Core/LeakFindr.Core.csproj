@@ -9,5 +9,6 @@
     <InternalsVisibleTo Include="LeakFindr.Core.Tests" />
     <InternalsVisibleTo Include="LeakFindr.Platform.Tests" />
     <InternalsVisibleTo Include="LeakFindr.Cli.Tests" />
+    <InternalsVisibleTo Include="LeakFindr.App.Tests" />
   </ItemGroup>
 </Project>

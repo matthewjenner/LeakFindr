@@ -32,7 +32,7 @@ internal abstract class ServiceCommand<TSettings>(IAnsiConsole console, OpenServ
     protected void ShowBudget(TrialBudget budget)
     {
         if (budget.Applies)
-            Output.WriteLine($"Trial connections: {budget.Used} of {TrialBudget.Limit} used, {budget.Remaining} left. Disconnecting never gives one back.");
+            Output.WriteLine(budget.Describe());
     }
 
     protected void ShowAccounts(IReadOnlyList<AccountView> accounts)

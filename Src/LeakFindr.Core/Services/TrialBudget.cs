@@ -26,6 +26,9 @@ public sealed class TrialBudget(RunContext context, IConnectionCounter counter, 
 
     public int Remaining => Math.Max(0, Limit - Used);
 
+    public string Describe() =>
+        $"Trial connections: {Used} of {Limit} used, {Remaining} left. Disconnecting never gives one back.";
+
     public void EnsureOneLeft()
     {
         if (Applies && Remaining == 0)

@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LeakFindr.App.ViewModels"
+             x:Class="LeakFindr.App.Views.AccountsView"
+             x:DataType="vm:AccountsViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <TextBlock Classes="title" Text="Accounts" />
+            <Border Classes="card">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="6" IsVisible="{Binding IsEmpty}">
+                        <TextBlock Classes="heading" Text="No accounts yet" />
+                        <TextBlock Classes="quiet" Text="Connect a bank or import a card in Settings." />
+                    </StackPanel>
+                    <ItemsControl x:Name="AccountList" ItemsSource="{Binding Accounts}" ItemTemplate="{StaticResource AccountRow}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

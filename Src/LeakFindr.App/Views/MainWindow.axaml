@@ -1,7 +1,148 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:LeakFindr.App.Views"
+        xmlns:vm="using:LeakFindr.App.ViewModels"
         x:Class="LeakFindr.App.Views.MainWindow"
-        Title="LeakFindr" Width="1000" Height="700">
-    <!-- A shell until checkpoint 6. -->
-    <TextBlock Name="Placeholder" Text="Nothing to show yet." HorizontalAlignment="Center" VerticalAlignment="Center" />
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="1180" Height="820" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <Style Selector="TabItem">
+            <Setter Property="Foreground" Value="#C9C7C2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <!-- Not the theme's part names, so its own colors stay off. -->
+                    <Border Name="Pill" Background="{TemplateBinding Background}" CornerRadius="10" Height="44" Padding="14,0" Margin="0,0,0,4">
+                        <ContentPresenter Name="Label" Content="{TemplateBinding Header}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem:pointerover">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+        </Style>
+        <Style Selector="TabItem:focus-visible /template/ Border#Pill">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentText}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Styles>
+
+    <Panel>
+        <DockPanel>
+            <!-- Whose money this is: always in sight. -->
+            <Border x:Name="ModeBar" DockPanel.Dock="Top" Padding="20,8" Classes.info="{Binding IsSandbox}" Classes.warn="{Binding IsLive}">
+                <DockPanel IsEnabled="{Binding Desk.IsFree}">
+                    <Panel DockPanel.Dock="Right">
+                        <Button x:Name="GoLiveButton" Content="Use my real accounts" Command="{Binding SwitchModeCommand}" IsVisible="{Binding IsSandbox}" />
+                        <Button x:Name="GoSandboxButton" Content="Back to the sandbox" Command="{Binding SwitchModeCommand}" IsVisible="{Binding IsLive}" />
+                    </Panel>
+                    <Panel VerticalAlignment="Center">
+                        <TextBlock x:Name="SandboxText" Text="Sandbox: made-up data" IsVisible="{Binding IsSandbox}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="LiveText" Text="LIVE: your real accounts" IsVisible="{Binding IsLive}" FontWeight="SemiBold" Foreground="{StaticResource Attention}" />
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <TabControl x:Name="Tabs" Padding="0" IsEnabled="{Binding Desk.IsFree}">
+                <TabControl.Template>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="200" Background="{StaticResource Rail}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                                <StackPanel Margin="16,22,16,16">
+                                    <TextBlock Text="LeakFindr" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="Medium" Margin="14,0,0,24" />
+                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </StackPanel>
+                            </Border>
+                            <DockPanel x:DataType="vm:MainWindowViewModel">
+                                <Border x:Name="ProblemBar" DockPanel.Dock="Top" Classes="warn" Padding="20,10"
+                                        IsVisible="{Binding Desk.Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissCommand}" />
+                                        <TextBlock x:Name="ProblemText" Text="{Binding Desk.Problem}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource Attention}" />
+                                    </DockPanel>
+                                </Border>
+                                <Border x:Name="NoticeBar" DockPanel.Dock="Top" Classes="ready" Padding="20,10"
+                                        IsVisible="{Binding Desk.Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissCommand}" />
+                                        <TextBlock x:Name="NoticeText" Text="{Binding Desk.Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                                <ContentPresenter Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}"
+                                                  ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                            </DockPanel>
+                        </DockPanel>
+                    </ControlTemplate>
+                </TabControl.Template>
+                <TabControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel />
+                    </ItemsPanelTemplate>
+                </TabControl.ItemsPanel>
+                <TabItem x:Name="ReportTab" Header="Report">
+                    <v:ReportView DataContext="{Binding Report}" />
+                </TabItem>
+                <TabItem x:Name="AccountsTab" Header="Accounts">
+                    <v:AccountsView DataContext="{Binding Accounts}" />
+                </TabItem>
+                <TabItem x:Name="SyncTab" Header="Sync">
+                    <v:SyncView DataContext="{Binding Sync}" />
+                </TabItem>
+                <TabItem x:Name="SettingsTab" Header="Settings">
+                    <v:SettingsView DataContext="{Binding Settings}" />
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+
+        <!-- One thing at a time: what is running... -->
+        <Border x:Name="BusyPanel" Background="#B0000000" IsVisible="{Binding Desk.IsBusy}">
+            <Border Classes="card" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="BusyText" Text="{Binding Desk.Busy}" TextWrapping="Wrap" />
+                    <ProgressBar IsIndeterminate="True" />
+                    <Button x:Name="StopButton" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding Desk.CanStop}" HorizontalAlignment="Right" />
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- ...or what it needs to know. No default button: Enter must not agree to anything. -->
+        <Border x:Name="QuestionPanel" Background="#B0000000" IsVisible="{Binding Desk.Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl Content="{Binding Desk.Question}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:Question">
+                        <Border Classes="card" Width="600" Margin="24">
+                            <StackPanel Spacing="16">
+                                <TextBlock x:Name="QuestionTitle" Classes="title" FontSize="22" Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="QuestionText" Text="{Binding Text}" TextWrapping="Wrap" />
+                                <ScrollViewer MaxHeight="260" IsVisible="{Binding !!Accounts.Count}">
+                                    <ItemsControl x:Name="LinkedAccounts" ItemsSource="{Binding Accounts}" ItemTemplate="{StaticResource AccountRow}" />
+                                </ScrollViewer>
+                                <Border Classes="warn" CornerRadius="10" Padding="14,10" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock x:Name="QuestionWarning" Text="{Binding Warning}" TextWrapping="Wrap" Foreground="{StaticResource Attention}" />
+                                </Border>
+                                <CheckBox x:Name="TickBox" Content="{Binding MustTick}" IsChecked="{Binding Ticked}"
+                                          IsVisible="{Binding MustTick, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <StackPanel Spacing="6" IsVisible="{Binding MustType, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Text="{Binding TypeHint}" />
+                                    <TextBox x:Name="WordBox" Text="{Binding Typed}" Width="200" HorizontalAlignment="Left" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                    <Button x:Name="NoButton" Content="{Binding No}" Command="{Binding DeclineCommand}" IsCancel="True" VerticalAlignment="Center" />
+                                    <Button x:Name="YesButton" Classes="accent" Content="{Binding Yes}" Command="{Binding AcceptCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Border>
+    </Panel>
 </Window>

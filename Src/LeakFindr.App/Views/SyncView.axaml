@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LeakFindr.App.ViewModels"
+             x:Class="LeakFindr.App.Views.SyncView"
+             x:DataType="vm:SyncViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <TextBlock Classes="title" Text="Sync" />
+            <Border Classes="card">
+                <StackPanel Spacing="14">
+                    <TextBlock Classes="quiet" Text="Fetches what is new at every connected bank. Syncing never uses up a connection." />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="SyncButton" Classes="accent" Content="Sync now" Command="{Binding SyncCommand}" />
+                        <Button x:Name="SyncEverythingButton" Content="Read everything again" Command="{Binding SyncEverythingCommand}" VerticalAlignment="Center"
+                                ToolTip.Tip="Reads every transaction again, not only what changed. Free, but slower." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Classes="card" IsVisible="{Binding HasResults}">
+                <StackPanel Spacing="14">
+                    <Grid Classes="head" ColumnDefinitions="*,130,90,2*">
+                        <TextBlock Text="Bank" />
+                        <TextBlock Grid.Column="1" Classes="number" Text="New or changed" />
+                        <TextBlock Grid.Column="2" Classes="number" Text="Removed" />
+                        <TextBlock Grid.Column="3" Margin="20,0,0,0" Text="Result" />
+                    </Grid>
+                    <ItemsControl x:Name="SyncResults" ItemsSource="{Binding Results}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SyncRow">
+                                <Grid Classes="row" ColumnDefinitions="*,130,90,2*">
+                                    <TextBlock Text="{Binding Institution}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Changed}" />
+                                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Removed}" />
+                                    <TextBlock Grid.Column="3" Margin="20,0,0,0" Text="{Binding Result}" TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

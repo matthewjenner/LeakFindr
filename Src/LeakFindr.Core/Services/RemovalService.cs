@@ -18,7 +18,15 @@ public enum Revocation
 }
 
 /// <summary>What was removed, ready to show.</summary>
-public sealed record Removed(string Name, int Accounts, int Transactions, Revocation Revocation);
+public sealed record Removed(string Name, int Accounts, int Transactions, Revocation Revocation)
+{
+    public string Describe() => $"Removed {Name}: {Accounts} accounts and {Transactions} transactions." + Revocation switch
+    {
+        Revocation.Revoked => " Plaid's access has ended.",
+        Revocation.TokenMissing => " Its access token was missing, so Plaid could NOT be told: end its access in Plaid's dashboard or at the bank.",
+        _ => "",
+    };
+}
 
 /// <param name="NotRevoked">Connections Plaid could not be told to end. They are kept, so that it can be tried again.</param>
 public sealed record WipeResult(IReadOnlyList<Removed> Removed, IReadOnlyList<string> NotRevoked, int SecretsDeleted)

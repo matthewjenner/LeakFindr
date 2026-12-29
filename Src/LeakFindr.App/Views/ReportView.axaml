@@ -1,0 +1,177 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LeakFindr.App.ViewModels"
+             xmlns:sys="using:System"
+             x:Class="LeakFindr.App.Views.ReportView"
+             x:DataType="vm:ReportViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <DockPanel>
+                <ComboBox x:Name="PeriodBox" DockPanel.Dock="Right" ItemsSource="{Binding Periods}" SelectedItem="{Binding Chosen}" MinWidth="160"
+                          AutomationProperties.Name="Period">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:Period">
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="title" Text="Report" />
+            </DockPanel>
+
+            <Border Classes="card" IsVisible="{Binding IsEmpty}">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="EmptyReport" Classes="heading" Text="Nothing to show yet" />
+                    <TextBlock Classes="quiet" Text="Connect a bank or import a card in Settings, then sync." />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="20" IsVisible="{Binding HasData}">
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="32">
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="PER MONTH" />
+                                    <TextBlock x:Name="PerMonth" Classes="figure" Text="{Binding PerMonth}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="PER YEAR" />
+                                    <TextBlock x:Name="PerYear" Classes="figure" Text="{Binding PerYear}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Classes="heading" Text="Recurring charges" />
+                                <TextBlock Classes="quiet" Text="Found in everything on file, not only the chosen period." />
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid Classes="head" ColumnDefinitions="2*,110,100,110,110,1.5*">
+                            <TextBlock Text="Merchant" />
+                            <TextBlock Grid.Column="1" Text="How often" />
+                            <TextBlock Grid.Column="2" Classes="number" Text="Amount" />
+                            <TextBlock Grid.Column="3" Classes="number" Text="Per year" />
+                            <TextBlock Grid.Column="4" Classes="number" Text="Next" />
+                            <TextBlock Grid.Column="5" Margin="20,0,0,0" Text="Notes" />
+                        </Grid>
+                        <ItemsControl x:Name="RecurringList" ItemsSource="{Binding Recurring}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RecurringRow">
+                                    <Grid Classes="row" ColumnDefinitions="2*,110,100,110,110,1.5*">
+                                        <TextBlock Text="{Binding Merchant}" FontWeight="SemiBold" ToolTip.Tip="{Binding Merchant}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Often}" />
+                                        <TextBlock Grid.Column="2" Classes="number" Text="{Binding Amount}" />
+                                        <TextBlock Grid.Column="3" Classes="number" Text="{Binding PerYear}" />
+                                        <TextBlock Grid.Column="4" Classes="number" Text="{Binding Next}" />
+                                        <TextBlock Grid.Column="5" Margin="20,0,0,0" Text="{Binding Notes}" Foreground="{StaticResource Attention}" ToolTip.Tip="{Binding Notes}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="quiet" Text="None found yet." IsVisible="{Binding !Recurring.Count}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding !!Stopped.Count}">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="heading" Text="Seem to have stopped" />
+                        <ItemsControl x:Name="StoppedList" ItemsSource="{Binding Stopped}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RecurringRow">
+                                    <Grid Classes="row" ColumnDefinitions="2*,110,100,1.5*">
+                                        <TextBlock Text="{Binding Merchant}" ToolTip.Tip="{Binding Merchant}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Often}" />
+                                        <TextBlock Grid.Column="2" Classes="number" Text="{Binding Amount}" />
+                                        <TextBlock Grid.Column="3" Margin="20,0,0,0" Classes="muted" Text="{Binding Last, StringFormat='last on {0}'}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <StackPanel>
+                            <TextBlock Classes="heading" Text="Top merchants" />
+                            <TextBlock Classes="quiet" Text="{Binding Range}" />
+                        </StackPanel>
+                        <ItemsControl x:Name="MerchantList" ItemsSource="{Binding Merchants}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MerchantRow">
+                                    <Grid Classes="row" ColumnDefinitions="*,100,120">
+                                        <TextBlock Text="{Binding Merchant}" ToolTip.Tip="{Binding Merchant}" />
+                                        <TextBlock Grid.Column="1" Classes="number muted" Text="{Binding Times}" />
+                                        <TextBlock Grid.Column="2" Classes="number" Text="{Binding Total}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <StackPanel>
+                            <TextBlock Classes="heading" Text="By category and month" />
+                            <TextBlock Classes="quiet" Text="Whole months. The last one is still running." />
+                        </StackPanel>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,0,12">
+                                <StackPanel.DataTemplates>
+                                    <DataTemplate x:DataType="vm:CategoryRow">
+                                        <StackPanel Classes="row" Orientation="Horizontal">
+                                            <TextBlock Width="210" Text="{Binding Category}" ToolTip.Tip="{Binding Category}" />
+                                            <ItemsControl ItemsSource="{Binding Cells}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="sys:String">
+                                                        <TextBlock Classes="number" Width="84" Text="{Binding}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </StackPanel.DataTemplates>
+                                <ContentControl Content="{Binding CategoryHeader}" Foreground="{StaticResource Muted}" />
+                                <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <StackPanel>
+                            <TextBlock Classes="heading" Text="Biggest one-off purchases" />
+                            <TextBlock Classes="quiet" Text="{Binding Range}" />
+                        </StackPanel>
+                        <ItemsControl x:Name="OneOffList" ItemsSource="{Binding OneOffs}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PurchaseRow">
+                                    <Grid Classes="row" ColumnDefinitions="110,2*,1.5*,1.5*,110">
+                                        <TextBlock Classes="muted" Text="{Binding Date}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Merchant}" ToolTip.Tip="{Binding Merchant}" />
+                                        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Category}" />
+                                        <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Account}" />
+                                        <TextBlock Grid.Column="4" Classes="number" Text="{Binding Amount}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding LeftOut}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sys:String">
+                            <TextBlock Classes="quiet" Text="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

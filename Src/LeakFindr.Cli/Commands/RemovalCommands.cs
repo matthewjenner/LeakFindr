@@ -27,7 +27,7 @@ internal sealed class DisconnectCommand(IAnsiConsole console, OpenServices open)
             Output.WriteLine("Nothing was removed.");
             return 1;
         }
-        RemovalText.Show(Output, await services.Removal.DisconnectAsync(chosen.Id, stop));
+        Output.WriteLine((await services.Removal.DisconnectAsync(chosen.Id, stop)).Describe());
         ShowBudget(services.Budget);
         return 0;
     }
@@ -51,7 +51,7 @@ internal sealed class WipeCommand(IAnsiConsole console, OpenServices open) : Ser
 
         WipeResult result = await services.Removal.WipeAsync(stop);
         foreach (Removed removed in result.Removed)
-            RemovalText.Show(Output, removed);
+            Output.WriteLine(removed.Describe());
         if (result.Complete)
         {
             Output.WriteLine($"Deleted the data file and {result.SecretsDeleted} stored keys. Run setup to start again.");
@@ -63,19 +63,5 @@ internal sealed class WipeCommand(IAnsiConsole console, OpenServices open) : Ser
         foreach (string problem in result.NotRevoked)
             Output.WriteLine("  " + problem);
         return 1;
-    }
-}
-
-internal static class RemovalText
-{
-    public static void Show(IAnsiConsole output, Removed removed)
-    {
-        string access = removed.Revocation switch
-        {
-            Revocation.Revoked => " Plaid's access has ended.",
-            Revocation.TokenMissing => " Its access token was missing, so Plaid could NOT be told: end its access in Plaid's dashboard or at the bank.",
-            _ => "",
-        };
-        output.WriteLine($"Removed {removed.Name}: {removed.Accounts} accounts and {removed.Transactions} transactions.{access}");
     }
 }

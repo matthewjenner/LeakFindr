@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LeakFindr.App.ViewModels"
+             x:Class="LeakFindr.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <TextBlock Classes="title" Text="Settings" />
+
+            <Border Classes="card">
+                <StackPanel Spacing="14">
+                    <DockPanel>
+                        <Button x:Name="ConnectButton" DockPanel.Dock="Right" Classes="accent" Content="Connect a bank" Command="{Binding ConnectCommand}" />
+                        <StackPanel>
+                            <TextBlock Classes="heading" Text="Connections" />
+                            <TextBlock x:Name="BudgetText" Classes="quiet" Text="{Binding Budget}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Classes="quiet"
+                               Text="Your browser opens Plaid's page, where you sign in to the bank. Select every account you want: all accounts under one login count as one connection." />
+                    <ItemsControl x:Name="ConnectionList" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConnectionRow">
+                                <DockPanel Classes="row">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+                                        <Button Classes="reconnect" Classes.accent="{Binding NeedsReconnect}" MinHeight="36" Content="Reconnect" IsVisible="{Binding CanReconnect}"
+                                                Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).ReconnectCommand}" CommandParameter="{Binding}" />
+                                        <Button Classes="disconnect" Content="Remove..."
+                                                Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).DisconnectCommand}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Classes="quiet" FontSize="12" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel x:Name="CountPanel" Spacing="8" IsVisible="{Binding HasBudget}">
+                        <TextBlock Classes="quiet" Text="Plaid's dashboard has the true number of used connections. If it differs, correct it here:" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="UsedBox" Width="90" Text="{Binding UsedOnDashboard}" AutomationProperties.Name="Connections used" />
+                            <Button x:Name="CorrectButton" Content="Correct the count" Command="{Binding CorrectCountCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="14">
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="Plaid keys" />
+                        <TextBlock Classes="quiet"
+                                   Text="From Plaid's dashboard, under Developers > Keys. Sandbox and production have different secrets. They go straight to the Windows credential store and are not shown again." />
+                    </StackPanel>
+                    <!-- Not bound on purpose: what is typed here goes to the credential store and nowhere else. -->
+                    <Grid ColumnDefinitions="*,12,*,12,Auto">
+                        <TextBox x:Name="ClientIdBox" PasswordChar="*" IsUndoEnabled="False" PlaceholderText="Client ID" AutomationProperties.Name="Client ID" />
+                        <TextBox x:Name="ApiSecretBox" Grid.Column="2" PasswordChar="*" IsUndoEnabled="False" PlaceholderText="Secret" AutomationProperties.Name="Secret" />
+                        <Button x:Name="SaveKeysButton" Grid.Column="4" Content="Save and check" Click="SaveKeysClicked" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="14">
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="Import a card" />
+                        <TextBlock Classes="quiet"
+                                   Text="For a card Plaid does not cover, such as Apple Card: choose the CSV file you exported from it. Uses no connection. Use the same name every time." />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBox x:Name="ImportNameBox" Width="220" MaxLength="50" Text="{Binding ImportName}" AutomationProperties.Name="Account name" />
+                        <Button x:Name="ImportButton" Content="Choose a file..." Command="{Binding ImportCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <DockPanel>
+                    <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export..." Margin="12,0,0,0" Command="{Binding ExportCommand}" />
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="Export" />
+                        <TextBlock Classes="quiet" Text="Writes your transactions to a CSV file that is not encrypted." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="card">
+                <DockPanel>
+                    <Button x:Name="WipeButton" DockPanel.Dock="Right" Classes="danger" Content="Delete everything..." Margin="12,0,0,0" Command="{Binding WipeCommand}" />
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="Delete everything" />
+                        <TextBlock Classes="quiet" Text="Ends Plaid's access to every connection, then deletes all transactions and keys." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

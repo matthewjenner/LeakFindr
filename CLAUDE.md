@@ -26,34 +26,47 @@ endpoint is ever called or included. (The original plan was Teller, which withdr
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status (2026-12-21): **checkpoints 1 to 5 are done and committed; next is checkpoint 6, the Avalonia app,** which is still
-an empty window. The CLI is proven against Plaid's sandbox, including a bank that signs in on its own site (OAuth).
-Only Matt runs it live. Work stops at each checkpoint until Matt approves.
+Status (2026-12-29): **checkpoint 6, the Avalonia app, is built and waits for Matt's approval; next is checkpoint 7,
+email,** which starts with a plan. The CLI is proven against Plaid's sandbox, including a bank that signs in on its own
+site (OAuth); the app so far only on fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves.
 
 1. Plan (done)
 2. Security scaffolding (done)
 3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests (done)
 4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI (done)
 5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI (done)
-6. Avalonia app (next)
+6. Avalonia app (built, waiting for approval)
+7. Email, as a separate program (next: a written plan first)
 
-## Next: checkpoint 6, the Avalonia app
+## The app
 
-- Screens: Accounts, Sync, Report (recurring charges front and center) and Settings (setup, connect, reconnect,
-  disconnect, import, export, wipe). The same `AppServices` as the CLI, from `AppServicesFactory.Open(live)`. If a screen
-  needs a calculation or a rule, it goes into Core, where the CLI gets it too.
-- Look: "Darkroom", from `~/.claude/stack/dotnet.md`. A new package (its Inter font is one) needs Matt's approval and a
-  change to the approved list in `ArchitectureTests`.
+- The same `AppServices` as the CLI, from `AppServicesFactory.Open(live)`. A calculation, a rule or wording that both
+  front ends need goes into Core (`ReportText`, `Removed.Describe`).
+- It always opens in the sandbox. "Use my real accounts" switches to live and replaces every page, so nothing crosses over.
+- `Desk` runs one thing at a time and is the only way to run anything: it redacts every error. While `KeepAsync` runs,
+  `Desk.Protect` keeps the window from closing, since that could waste a connection.
+- Whatever costs or deletes something asks through `Question`. Enter never agrees to one: no default button.
+- The key boxes in `SettingsView` are not bound, on purpose. Their text goes to `SetupService.Save` and they are cleared.
+- Look: "Darkroom", from `~/.claude/stack/dotnet.md`, but with Windows' own fonts. A new package (Inter is one) needs
+  Matt's approval and a change to the approved list in `ArchitectureTests`; Space Grotesk's license names a web host that
+  `.gitleaks.toml` does not allow.
 - Not from the stack defaults, on purpose: no `AvaloniaUI.DiagnosticsSupport` and no `LogToTrace`, since both can show
   bound values; no Velopack.
-- Secrets: a masked box whose text goes straight to `SetupService.Save` and is then cleared. Never bind it to a
-  view-model property.
-- Say clearly whether the window shows sandbox or live data. Live is chosen on purpose and stays blocked in Claude
-  Code sessions.
-- Keep the CLI's safeguards: show the bank, the accounts and the connections left before `KeepAsync`; show
-  `ExportService.Warning` before exporting; make wiping a deliberate act.
-- Tests drive the real window through real clicks (NetWatchr's `UiHarness`), on `FakeWorld`. Extend the canary tests to
-  view models and everything bound.
+- Tests click through the real window (`UiHarness`) on `FakeWorld`; `AssertNoCanary` reads the screen and every view model.
+  `LEAKFINDR_SHOTS=<folder>` makes them draw the screens with made-up data.
+
+## Next: checkpoint 7, email
+
+Matt decided on 2026-12-29: email is its own program, started separately, perhaps from a launcher that switches between
+the two. Nothing else is settled. The proposal so far, to be planned in writing before any code:
+
+- Its own credential, encryption key and data folder. It never loads Plaid's keys, and this app never loads the mail token.
+- A launcher holds no secrets and runs one program at a time: the first has ended before the second starts.
+- Read-only access, endpoints on a tested list, and nothing that listens. Fastmail (read-only token) and Outlook (device
+  code) fit that; Gmail does not without a local listener, so there importing a mailbox file comes first.
+- Mail is hostile input: plain text only, no HTML, remote images, attachments or links. Message bodies are not stored.
+- Open: which mail provider, and whether the goal is receipts, renewals and price rises rather than a general mail search.
+- Limit to state plainly: this does not protect against malware running as the same Windows user.
 
 Still open: `CardStatement` was written from memory of Apple's CSV format and has not met a real export. Ask Matt for
 the header line only, never a row.

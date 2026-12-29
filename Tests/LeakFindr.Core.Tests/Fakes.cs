@@ -66,24 +66,30 @@ internal sealed class FakeProvider : ITransactionProvider
         return Task.FromResult(Session());
     }
 
-    public Task<LinkProgress> CheckLinkAsync(LinkSession session, CancellationToken stop)
+    /// <summary>While these are not finished, the person is still in the browser, or Plaid has yet to answer the exchange.</summary>
+    public Task LinkWaitsFor { get; set; } = Task.CompletedTask;
+    public Task ExchangeWaitsFor { get; set; } = Task.CompletedTask;
+
+    public async Task<LinkProgress> CheckLinkAsync(LinkSession session, CancellationToken stop)
     {
+        await LinkWaitsFor.WaitAsync(stop);
         if (CheckFailsOnceWith is { } problem)
         {
             CheckFailsOnceWith = null;
             throw new ProviderException(problem, "synthetic");
         }
-        return Task.FromResult(Progress.TryDequeue(out LinkProgress? scripted) && scripted is not null
+        return Progress.TryDequeue(out LinkProgress? scripted) && scripted is not null
             ? scripted
-            : new LinkProgress(LinkState.Finished, new LinkedLogin(Secret(Canary.PublicToken), InstitutionId, "Synthetic Bank", Accounts)));
+            : new LinkProgress(LinkState.Finished, new LinkedLogin(Secret(Canary.PublicToken), InstitutionId, "Synthetic Bank", Accounts));
     }
 
-    public Task<NewAccess> ExchangeAsync(SecretBytes publicToken, CancellationToken stop)
+    public async Task<NewAccess> ExchangeAsync(SecretBytes publicToken, CancellationToken stop)
     {
         Exchanges++;
+        await ExchangeWaitsFor.WaitAsync(stop);
         return ExchangeFailsWith is { } problem
             ? throw new ProviderException(problem, "synthetic")
-            : Task.FromResult(new NewAccess("item" + ++_items, Secret(Canary.Token)));
+            : new NewAccess("item" + ++_items, Secret(Canary.Token));
     }
 
     public Task<ConnectionDetails> GetConnectionAsync(SecretBytes access, CancellationToken stop) =>
