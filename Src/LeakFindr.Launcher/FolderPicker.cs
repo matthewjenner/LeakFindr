@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
-namespace LeakFindr.Mail.App;
+namespace LeakFindr.Launcher;
 
 internal interface IFolderPicker
 {

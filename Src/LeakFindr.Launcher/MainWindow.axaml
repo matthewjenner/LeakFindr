@@ -15,5 +15,13 @@
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
         </Grid>
         <TextBlock x:Name="StatusText" Classes="quiet" Text="{Binding Status}" />
+        <Border Classes="card" IsEnabled="{Binding IsFree}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="heading" Text="Folder with your saved messages" />
+                <TextBlock x:Name="FolderText" Classes="quiet" Text="{Binding FolderText}" />
+                <TextBlock Classes="quiet" Text="Mail runs in a Windows sandbox: it can read this folder, and has no network." />
+                <Button x:Name="ChooseFolderButton" Content="Choose folder" Command="{Binding ChooseFolderCommand}" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>

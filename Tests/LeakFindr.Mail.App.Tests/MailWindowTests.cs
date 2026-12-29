@@ -14,12 +14,21 @@ public sealed class MailWindowTests
     private const string Old = "old.me@example.org";
 
     [Fact]
-    public Task TheFirstTimeItAsksForTheFolderAndThenRemembersEverything() => TestApp.Run(() =>
+    public Task OutsideTheSandboxNothingIsReadAndNothingCanBeUsed() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(Old, sandboxed: false);
+        ui.ReadFrom.Should().BeNull();
+        ui.Shown.Should().Contain("Open Mail with the launcher.").And.NotContain("Acme Films");
+        ui.Named<Button>("ReadAgainButton").IsEffectivelyEnabled.Should().BeFalse();
+        ui.Named<TabItem>("SettingsTab").IsEffectivelyEnabled.Should().BeFalse();
+        Sandbox.IsOn.Should().BeFalse("these tests do not run in one");
+    });
+
+    [Fact]
+    public Task TheOldAddressIsAskedForOnce() => TestApp.Run(() =>
     {
         using var ui = new MailHarness();
-        ui.Shown.Should().Contain("Choose the folder with your saved messages.").And.Contain("None chosen yet");
-        ui.Named<Button>("ReadAgainButton").IsEffectivelyEnabled.Should().BeFalse();
-        ui.Click("ChooseFolderButton");
+        ui.Click("SettingsTab");
         ui.Type("AddressBox", Old);
         ui.Click("SaveAddressButton");
         ui.Shown.Should().Contain("You will not be asked again");
@@ -37,7 +46,7 @@ public sealed class MailWindowTests
     [Fact]
     public Task NothingFromTheMailIsStored() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        using var ui = new MailHarness(Old);
         ui.Click("AccountsTab");
         ui.Click(ui.All<CheckBox>().First());
         ui.Shown.Should().Contain("1 of 2 ticked.");
@@ -50,7 +59,7 @@ public sealed class MailWindowTests
     [Fact]
     public Task ASuspiciousSenderStandsOut() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        using var ui = new MailHarness();
         ui.All<Border>().Count(b => b.Classes.Contains("card") && b.Classes.Contains("warn")).Should().Be(1);
         ui.Shown.Should().Contain("SUSPICIOUS");
     });
@@ -58,7 +67,7 @@ public sealed class MailWindowTests
     [Fact]
     public Task WithoutAnAddressTheAccountsPageSaysWhatToDo() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        using var ui = new MailHarness();
         ui.Click("AccountsTab");
         ui.Shown.Should().Contain("Save your old address in Settings");
     });
@@ -66,7 +75,7 @@ public sealed class MailWindowTests
     [Fact]
     public Task AWrongAddressIsNotSavedAndAnEmptyOneIsForgotten() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        using var ui = new MailHarness(Old);
         ui.Click("SettingsTab");
         ui.Type("AddressBox", "nonsense");
         ui.Click("SaveAddressButton");
@@ -75,13 +84,13 @@ public sealed class MailWindowTests
         ui.Named<TextBox>("AddressBox").Text = "";
         ui.Click("SaveAddressButton");
         ui.Shown.Should().Contain("Forgotten.");
-        ui.SettingsText.Should().NotContain(Old).And.Contain("Folder");
+        ui.SettingsText.Should().NotContain(Old);
     });
 
     [Fact]
     public Task AProblemIsShownWithoutQuotingTheMail() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        using var ui = new MailHarness();
         ui.Read = _ => throw new InvalidOperationException("from someone@example.org");
         ui.Click("ReadAgainButton");
         ui.Shown.Should().Contain("InvalidOperationException").And.Contain("Nothing was read.").And.NotContain("someone@").And.NotContain("Acme Films");
@@ -93,11 +102,11 @@ public sealed class MailWindowTests
     [Fact]
     public Task InAClaudeSessionNeitherMailNorSettingsAreRead() => TestApp.Run(() =>
     {
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old), claude: true);
+        using var ui = new MailHarness(Old, claude: true);
         ui.ReadFrom.Should().BeNull();
         ui.Shown.Should().Contain("Mail is not read in a Claude Code session.");
         ui.Click("SettingsTab");
-        ui.Shown.Should().NotContain(Old).And.NotContain(MailHarness.Folder);
+        ui.Shown.Should().NotContain(Old);
     });
 
     [Fact]
@@ -105,7 +114,7 @@ public sealed class MailWindowTests
     {
         if (Environment.GetEnvironmentVariable("LEAKFINDR_SHOTS") is not { Length: > 0 } folder)
             return;
-        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        using var ui = new MailHarness(Old);
         foreach (string tab in new[] { "Subscriptions", "Junk", "Accounts", "Settings" })
         {
             ui.Click(tab + "Tab");
@@ -127,20 +136,22 @@ public static class TestApp
 }
 
 /// <summary>The real window and the real settings file, with made-up mail.</summary>
-internal sealed class MailHarness : IDisposable, IFolderPicker
+internal sealed class MailHarness : IDisposable
 {
     public const string Folder = "Z:/saved";
 
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("LeakFindr.Mail.App.Tests");
     private readonly bool _claude;
+    private readonly bool _sandboxed;
     private MailViewModel _model = null!;
     private MainWindow _window = null!;
 
-    public MailHarness(MailSettings? saved = null, bool claude = false)
+    public MailHarness(string? savedAddress = null, bool claude = false, bool sandboxed = true)
     {
-        if (saved is not null)
-            new MailSettingsStore(SettingsFile, _ => null).Save(saved);
+        if (savedAddress is not null)
+            new MailSettingsStore(SettingsFile, _ => null).Save(new MailSettings(OldAddress: savedAddress));
         _claude = claude;
+        _sandboxed = sandboxed;
         Open();
     }
 
@@ -166,8 +177,6 @@ internal sealed class MailHarness : IDisposable, IFolderPicker
         TextBox box => box.Text,
         _ => null,
     }));
-
-    public Task<string?> PickAsync() => Task.FromResult<string?>(Folder);
 
     public IEnumerable<T> All<T>() where T : Control => _window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
 
@@ -227,7 +236,8 @@ internal sealed class MailHarness : IDisposable, IFolderPicker
     private void Open()
     {
         var store = new MailSettingsStore(SettingsFile, _ => _claude ? "1" : null);
-        _model = new MailViewModel(store, (folder, _) => { ReadFrom = folder; return Read(folder); }, this, () => new DateOnly(2026, 12, 29));
+        _model = new MailViewModel(
+            _sandboxed, Folder, store, (folder, _) => { ReadFrom = folder; return Read(folder); }, () => new DateOnly(2026, 12, 29));
         _window = new MainWindow { DataContext = _model };
         _window.Show();
         Task started = _model.StartAsync();

@@ -121,18 +121,24 @@ public sealed class ArchitectureTests
     [Fact]
     public void TheMailProgramOnlyReadsFilesExceptForItsSettings()
     {
-        MailProjects.SelectMany(p => Violations(p, NotInMail)).Where(v => !v.Contains(MailSettingsFile)).Should().BeEmpty();
+        MailProjects.SelectMany(p => Violations(p, NotInMail))
+            .Where(v => !v.Contains(MailSettingsFile) && !v.EndsWith("Sandbox.cs: native calls", StringComparison.Ordinal)).Should().BeEmpty();
         Violations("LeakFindr.Mail", NotInMail).Should().ContainSingle().Which.Should().EndWith(MailSettingsFile + ": changing files");
-        Violations("LeakFindr.Mail.App", NotInFrontEnds).Should().BeEmpty();
+        // All it asks Windows is whether it is in the sandbox.
+        Violations("LeakFindr.Mail.App", NotInFrontEnds).Should().ContainSingle().Which.Should().EndWith("Sandbox.cs: native calls");
     }
 
     [Fact]
-    public void TheLauncherLoadsNeitherProgramAndTouchesNothing()
+    public void TheLauncherLoadsNeitherProgramAndOnlySetsUpTheSandbox()
     {
         XElement[] programs = [.. XDocument.Load(RepositoryPaths.Resolve("Src/LeakFindr.Launcher/LeakFindr.Launcher.csproj")).Descendants("ProjectReference")];
         programs.Should().HaveCount(2).And.OnlyContain(p =>
             (string?)p.Attribute("ReferenceOutputAssembly") == "false" && (string?)p.Attribute("ExcludeAssets") == "all");
-        Violations("LeakFindr.Launcher", NotInFrontEnds).Should().BeEmpty();
+        Violations("LeakFindr.Launcher", NotInFrontEnds).Select(v => Path.GetFileName(v)).Should().BeEquivalentTo(
+            "MailSandbox.cs: native calls", "MailSandbox.cs: file access", "MailAccess.cs: file access");
+        // A capability, such as the network, would have to be named here.
+        string sandbox = File.ReadAllText(RepositoryPaths.Resolve("Src/LeakFindr.Launcher/MailSandbox.cs"));
+        sandbox.Should().Contain("new Capabilities { Identity = (nint)sid }").And.NotContain("Count =").And.NotContain("List =");
     }
 
     [Theory]

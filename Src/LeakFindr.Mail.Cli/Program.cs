@@ -9,8 +9,10 @@ internal static class Program
     {
         // Subjects are full of characters that the console's own encoding does not have.
         Console.OutputEncoding = Encoding.UTF8;
-        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), MailSettingsStore.ForThisUser().Load, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
+        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), Saved, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
     }
+
+    private static MailSettings Saved() => new(MailSettingsStore.ForLauncher().Load().Folder, MailSettingsStore.ForMail().Load().OldAddress);
 }
 
 /// <summary>
@@ -22,7 +24,7 @@ internal static class MailCli
     private const string Show = "--show";
     private const string ShowMail = "--mail";
 
-    /// <param name="settings">What the mail window has saved. Used here, never changed.</param>
+    /// <param name="settings">What the launcher and the mail window have saved. Used here, never changed.</param>
     /// <param name="ask">Reads one line from the person at the keyboard.</param>
     public static int Run(
         string[] args, TextWriter output, Func<string, MailFolderContent> read, Func<MailSettings> settings, Func<string?> ask, DateOnly today)
@@ -64,8 +66,8 @@ internal static class MailCli
     private static int Explain(TextWriter output)
     {
         output.WriteLine("Usage: leakfindr-mail-cli [folder] [--show] [--mail]");
-        output.WriteLine("Counts what could be read from the messages in a folder: the one saved in the mail window, unless you name");
-        output.WriteLine("another. For your eyes only:");
+        output.WriteLine("Counts what could be read from the messages in a folder: the one chosen in the launcher, unless you");
+        output.WriteLine("name another. For your eyes only:");
         output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
         output.WriteLine("  --mail  lists every message");
         return 1;

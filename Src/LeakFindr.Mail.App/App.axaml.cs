@@ -14,7 +14,8 @@ public sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var window = new MainWindow();
-            var model = new MailViewModel(MailSettingsStore.ForThisUser(), MailFolder.Read, new FolderPicker(window), () => DateOnly.FromDateTime(DateTime.Now));
+            var model = new MailViewModel(
+                Sandbox.IsOn, desktop.Args?.FirstOrDefault(), MailSettingsStore.ForMail(), MailFolder.Read, () => DateOnly.FromDateTime(DateTime.Now));
             window.DataContext = model;
             // Windows writes the message of a crash to its event log, and it could quote the mail.
             Dispatcher.UIThread.UnhandledException += (_, e) =>

@@ -11,9 +11,13 @@ public sealed record MailSettings(string? Folder = null, string? OldAddress = nu
 }
 
 /// <summary>
-/// Remembers what would otherwise be typed every time. This is all the mail program ever writes: two settings, and
-/// nothing from the mail. The file has its own folder, apart from the bank app's.
+/// Remembers what would otherwise be typed every time, and nothing from the mail. There are two files, each in its own
+/// folder and apart from the bank app's: the mail program keeps the old address, the launcher keeps the folder.
 /// </summary>
+/// <remarks>
+/// The sandboxed mail program can change its own file, so the launcher must not take the folder from there: it gives
+/// access to that folder. This file is compiled into the launcher too.
+/// </remarks>
 public sealed class MailSettingsStore
 {
     private readonly string _file;
@@ -26,8 +30,22 @@ public sealed class MailSettingsStore
         _readVariable = readVariable;
     }
 
-    public static MailSettingsStore ForThisUser() => new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeakFindrMail", "settings.json"),
+    /// <summary>The mail program's own settings.</summary>
+    public static MailSettingsStore ForMail() => For("LeakFindrMail");
+
+    /// <summary>The launcher's, which the mail program cannot change.</summary>
+    public static MailSettingsStore ForLauncher() => For("LeakFindrLauncher");
+
+    /// <summary>The folder the file is in.</summary>
+    internal string Location => Path.GetDirectoryName(_file)!;
+
+    /// <summary>Something was saved before, readable or not.</summary>
+    internal bool Exists => File.Exists(_file);
+
+    // Not verified: in the sandbox the folder above it cannot be looked at, and the answer would be empty.
+    private static MailSettingsStore For(string folder) => new(
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), folder, "settings.json"),
         Environment.GetEnvironmentVariable);
 
     /// <summary>What was saved, or empty settings when there are none or they cannot be read.</summary>

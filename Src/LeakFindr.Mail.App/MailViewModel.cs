@@ -21,12 +21,12 @@ internal sealed partial class AccountRow(AccountFound account, Action ticked) : 
 
 internal sealed record AccountGroup(string Title, IReadOnlyList<AccountRow> Accounts);
 
-/// <summary>The whole window. The folder and the address are remembered, and nothing else.</summary>
+/// <summary>The whole window. Only the old address is remembered.</summary>
+/// <param name="sandboxed">Without the sandbox nothing is read or saved, and nothing can be used.</param>
+/// <param name="folder">The one folder that the launcher lets this program read.</param>
 internal sealed partial class MailViewModel(
-    MailSettingsStore store, Func<string, CancellationToken, MailFolderContent> read, IFolderPicker picker, Func<DateOnly> today) : ObservableObject
+    bool sandboxed, string? folder, MailSettingsStore store, Func<string, CancellationToken, MailFolderContent> read, Func<DateOnly> today) : ObservableObject
 {
-    public const int SettingsPage = 3;
-
     private MailSettings _saved = new();
     private CancellationTokenSource? _stop;
 
@@ -37,7 +37,7 @@ internal sealed partial class MailViewModel(
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial bool IsReading { get; private set; }
 
-    public bool IsFree => !IsReading;
+    public bool IsFree => sandboxed && !IsReading;
 
     /// <summary>What was read, or what to do first.</summary>
     [ObservableProperty]
@@ -62,12 +62,7 @@ internal sealed partial class MailViewModel(
     [ObservableProperty]
     public partial string Progress { get; private set; } = "";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FolderText))]
-    [NotifyCanExecuteChangedFor(nameof(ReadAgainCommand))]
-    public partial string? Folder { get; private set; }
-
-    public string FolderText => Folder ?? "None chosen yet";
+    public string FolderText => sandboxed && folder is not null ? folder : "None";
 
     /// <summary>What is in the box, saved or not.</summary>
     [ObservableProperty]
@@ -76,11 +71,14 @@ internal sealed partial class MailViewModel(
     [ObservableProperty]
     public partial string? AddressNote { get; private set; }
 
-    private bool HasFolder => Folder is not null;
-
-    /// <summary>Takes up where the last time left off: the saved folder is read right away.</summary>
+    /// <summary>Reads the folder right away.</summary>
     public async Task StartAsync()
     {
+        if (!sandboxed || folder is null)
+        {
+            Problem = "Open Mail with the launcher. Only then does Windows keep it off the network and out of your other files.";
+            return;
+        }
         try
         {
             _saved = store.Load();
@@ -90,23 +88,7 @@ internal sealed partial class MailViewModel(
             ShowProblem(error);
             return;
         }
-        Folder = _saved.Folder;
         OldAddress = _saved.OldAddress ?? "";
-        if (Folder is null)
-        {
-            Status = "Choose the folder with your saved messages.";
-            Page = SettingsPage;
-            return;
-        }
-        await ReadAsync();
-    }
-
-    [RelayCommand]
-    private async Task ChooseFolderAsync()
-    {
-        if (await picker.PickAsync() is not { } folder || !Save(_saved with { Folder = folder }))
-            return;
-        Folder = folder;
         await ReadAsync();
     }
 
@@ -123,11 +105,10 @@ internal sealed partial class MailViewModel(
             return;
         OldAddress = typed;
         AddressNote = typed.Length > 0 ? "Saved. You will not be asked again." : "Forgotten.";
-        if (HasFolder)
-            await ReadAsync();
+        await ReadAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(HasFolder))]
+    [RelayCommand]
     private Task ReadAgainAsync() => ReadAsync();
 
     [RelayCommand]
@@ -155,7 +136,7 @@ internal sealed partial class MailViewModel(
 
     private async Task ReadAsync()
     {
-        if (IsReading || Folder is not { } folder)
+        if (!IsFree || folder is null)
             return;
         Problem = null;
         IsReading = true;

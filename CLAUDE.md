@@ -67,9 +67,15 @@ Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) a
 
 Rules:
 
-- It has no sign-in, no network code and no provider's code. It stores two settings, the folder and the old address, since
-  Matt does not want to type them every time (`MailSettingsStore`, in `%APPDATA%/LeakFindrMail`, which the guard covers).
-  Nothing from the mail is stored: results are gone when it closes.
+- It has no sign-in, no network code and no provider's code. Two settings are stored, since Matt does not want to type them
+  every time (`MailSettingsStore`; the guard covers both places): the old address by the mail program, in
+  `%APPDATA%/LeakFindrMail`, and the folder by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
+  stored: results are gone when it closes.
+- The mail window runs only in a Windows AppContainer without capabilities, which the launcher starts (`MailSandbox`): no
+  network, and no files but the saved messages (reading) and its own settings. Outside one it refuses to work. Never add
+  a capability, and never fall back to starting it without the sandbox.
+- The sandboxed program can change its own settings, so the launcher never takes the folder from there once it has saved
+  one: it gives access to that folder (`MailAccess`).
 - It opens the mail for reading only, and never loads anything of the bank app's.
 - Mail is hostile input: plain text only, no HTML, remote images or attachments, and no link can be clicked. A sender that
   fails email authentication is marked as suspicious, since fake renewal notices are a common scam.
@@ -78,14 +84,13 @@ Rules:
 - Limit to state plainly: none of this protects against malware running as the same Windows user.
 
 Steps, each shown to Matt: guard change (done), `.msg` reader (done; it read real newsletters), detection (done; tried on real
-mail), window and launcher (built; Matt tries them), then an attempt to run it in a Windows AppContainer without network
-access.
+mail), window and launcher (done), the sandbox (built; Matt tries it on real mail).
 
 - `leakfindr-mail-cli [folder]` prints counts that are safe to share. `--show` adds the three lists, `--mail` lists every
-  message; both are for Matt only. It uses the window's settings, and asks for the address when there is none (it is not
-  an argument: a shell keeps those).
+  message; both are for Matt only. It uses the saved settings, and asks for the address when there is none (it is not
+  an argument: a shell keeps those). It is for trying things out, and is not sandboxed.
 - The launcher references neither program: the build puts each in its own folder next to it. It starts one only when
-  neither is running, whoever started it.
+  neither is running, whoever started it. `MailSandboxTests` run a real sandbox, next to the same script without one.
 - `Src/Shared` holds the look (Darkroom), compiled into each program by `LeakFindrDarkroom` in its project file.
 - `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
   subject, since advertising is full of "renews" and "your account".

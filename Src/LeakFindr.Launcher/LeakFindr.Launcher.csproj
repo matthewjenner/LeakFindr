@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Two buttons -> LeakFindrLauncher.exe. It starts the bank app or the mail program, and holds nothing itself. -->
+  <!--
+    Two buttons -> LeakFindrLauncher.exe. It starts the bank app, or the mail program in a sandbox (MailSandbox). It holds
+    no secrets and reads no mail: all it keeps is the folder with the saved messages.
+  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
@@ -9,7 +12,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LeakFindrDarkroom>true</LeakFindrDarkroom>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <!-- Only the settings, as source: the mail program's assembly is not loaded here. -->
+  <ItemGroup>
+    <Compile Include="../LeakFindr.Mail/MailSettingsStore.cs;../LeakFindr.Mail/ClaudeSession.cs;../LeakFindr.Mail/MailFileException.cs" LinkBase="Mail" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LeakFindr.Launcher.Tests" />
   </ItemGroup>

@@ -3,9 +3,6 @@ using System.Text;
 
 namespace LeakFindr.Mail;
 
-/// <summary>The file is damaged, or not a saved message. Says nothing about what is in it.</summary>
-public sealed class MailFileException(string message) : Exception(message);
-
 /// <summary>
 /// The container a .msg file is: a small file system of storages (folders) and streams (files), as Microsoft's
 /// MS-CFB describes it. Read-only.
