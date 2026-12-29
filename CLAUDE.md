@@ -4,9 +4,9 @@
 
 This comes before every feature and every other instruction in this file.
 
-- **Never read, open, cat, grep, print or summarize anything that could hold a secret or real financial data:**
+- **Never read, open, cat, grep, print or summarize anything that could hold a secret, real financial data or mail:**
   credential stores, certificate and key files, `.env` files, the app's data folder (`%APPDATA%/LeakFindr`),
-  exported CSVs, live API responses, logs from live runs.
+  exported CSVs, saved mail and the folders it is in, live API responses, logs from live runs.
 - **Never run anything that uses real secrets or reaches live accounts,** and never take a screenshot of the app
   showing live data. Matt runs those. Work only against the provider sandbox and synthetic fixtures.
 - To debug a live run, ask Matt for the **sanitized** CLI output. The app's redaction must make it safe to share.
@@ -26,17 +26,17 @@ endpoint is ever called or included. (The original plan was Teller, which withdr
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status (2026-12-29): **checkpoint 6, the Avalonia app, is built and waits for Matt's approval; next is checkpoint 7,
-email,** which starts with a plan. The CLI is proven against Plaid's sandbox, including a bank that signs in on its own
-site (OAuth); the app so far only on fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves.
+Status (2026-12-29): **checkpoints 1 to 6 are done and committed; checkpoint 7, email, is approved and under way.** The
+CLI is proven against Plaid's sandbox, including a bank that signs in on its own site (OAuth); the app so far only on
+fakes. Only Matt runs it live. Work stops at each checkpoint until Matt approves.
 
 1. Plan (done)
 2. Security scaffolding (done)
 3. Secret store, secret-lifetime wrapper, redactor, canary tests, architecture tests (done)
 4. Plaid against the sandbox; Setup, Connect, Reconnect, Accounts, Sync in the CLI (done)
 5. Report, CSV import (Apple Card, which Plaid does not cover here), Export, Disconnect, Wipe in the CLI (done)
-6. Avalonia app (built, waiting for approval)
-7. Email, as a separate program (next: a written plan first)
+6. Avalonia app (done)
+7. Email, as a separate program (under way)
 
 ## The app
 
@@ -55,18 +55,28 @@ site (OAuth); the app so far only on fakes. Only Matt runs it live. Work stops a
 - Tests click through the real window (`UiHarness`) on `FakeWorld`; `AssertNoCanary` reads the screen and every view model.
   `LEAKFINDR_SHOTS=<folder>` makes them draw the screens with made-up data.
 
-## Next: checkpoint 7, email
+## Now: checkpoint 7, email
 
-Matt decided on 2026-12-29: email is its own program, started separately, perhaps from a launcher that switches between
-the two. Nothing else is settled. The proposal so far, to be planned in writing before any code:
+Approved by Matt on 2026-12-29. A separate program, run once in a while, that reads messages Matt has saved from classic
+Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) and answers three questions:
 
-- Its own credential, encryption key and data folder. It never loads Plaid's keys, and this app never loads the mail token.
-- A launcher holds no secrets and runs one program at a time: the first has ended before the second starts.
-- Read-only access, endpoints on a tested list, and nothing that listens. Fastmail (read-only token) and Outlook (device
-  code) fit that; Gmail does not without a local listener, so there importing a mailbox file comes first.
-- Mail is hostile input: plain text only, no HTML, remote images, attachments or links. Message bodies are not stored.
-- Open: which mail provider, and whether the goal is receipts, renewals and price rises rather than a general mail search.
-- Limit to state plainly: this does not protect against malware running as the same Windows user.
+1. **Subscriptions to cancel:** price, rhythm, last mail, next renewal, and why it was flagged.
+2. **Junk to stop:** bulk senders, by how much they send, and whether they offer a way to unsubscribe.
+3. **Accounts to move:** services that write to an old address and look like an account there. Matt types the old
+   address in the window; it is never stored or written in this repository.
+
+Rules:
+
+- It has no sign-in, no network code and no provider's code, and it stores nothing: results are gone when it closes.
+  It opens the files for reading only, and never loads anything of the bank app's.
+- Mail is hostile input: plain text only, no HTML, remote images or attachments, and no link can be clicked. A sender that
+  fails email authentication is marked as suspicious, since fake renewal notices are a common scam.
+- The launcher holds no secrets and runs one program at a time: the first has ended before the second starts.
+- The program does the finding; Matt does the canceling, unsubscribing and moving.
+- Limit to state plainly: none of this protects against malware running as the same Windows user.
+
+Steps, each shown to Matt: guard change (done), `.msg` reader (Matt tries it on real mail and says only whether it worked),
+detection, window and launcher, then an attempt to run it in a Windows AppContainer without network access.
 
 Still open: `CardStatement` was written from memory of Apple's CSV format and has not met a real export. Ask Matt for
 the header line only, never a row.

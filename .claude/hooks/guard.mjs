@@ -1,4 +1,4 @@
-// Claude Code PreToolUse hook: keeps Claude away from secrets and real bank data.
+// Claude Code PreToolUse hook: keeps Claude away from secrets, real bank data and mail.
 //
 // Every tool call arrives as JSON on stdin. Exit 2 blocks the call and shows stderr to Claude; exit 0 lets
 // it continue to the normal permission checks. Anything unexpected blocks (settings.json also turns a
@@ -9,7 +9,7 @@
 
 import { pathToFileURL } from "node:url";
 
-// Files that may hold a secret, bank data, or the log of a live run.
+// Files that may hold a secret, bank data, mail, or the log of a live run.
 const SENSITIVE_FILES = [
   [/(^|[^a-z0-9_])\.env(?![a-z0-9_])/i, "a .env file"],
   [/\.(pem|p12|pfx|p8|cer|crt|der)(?![a-z0-9_])/i, "a certificate or key file"],
@@ -17,6 +17,7 @@ const SENSITIVE_FILES = [
   [/\.(key|KEY)(?![A-Za-z0-9_(])/, "a key file"],
   [/\.csv(?![a-z0-9_])/i, "a CSV file (exports hold real transactions)"],
   [/\.log(?![a-z0-9_(])/i, "a log file (it may come from a live run)"],
+  [/\.(msg|pst|ost)(?![a-z0-9_(])/i, "saved mail"],
 ];
 
 // Places that hold secrets or the app's data.

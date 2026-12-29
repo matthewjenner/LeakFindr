@@ -20,6 +20,12 @@ const blocked = [
   read("/repo/client.PFX"),
   read("/home/someone/transactions.csv"),
   read("/repo/run.log"),
+  read("C:\\Users\\someone\\Documents\\MailCheck\\Your receipt (1).msg"),
+  read("/home/someone/mail/backup.PST"),
+  read("/home/someone/mail/mailbox.ost"),
+  { tool_name: "Glob", tool_input: { pattern: "**/*.msg" } },
+  bash("strings 'Your receipt.msg'"),
+  bash("cp mailbox.pst /tmp/copy"),
   read("C:\\Users\\someone\\AppData\\Roaming\\LeakFindr\\Live\\data.bin"),
   read("C:/Users/someone/AppData/Local/LeakFindr/data.bin"),
   { tool_name: "Edit", tool_input: { file_path: "/repo/.env", old_string: "a", new_string: "b" } },
@@ -70,6 +76,8 @@ const allowed = [
   bash("export DOTNET_NOLOGO=1 && dotnet test"),
   bash("env DOTNET_NOLOGO=1 dotnet test"),
   bash("grep -rn 'pair.Key' Src"),
+  read("/repo/Src/LeakFindr.Mail/MsgFile.cs"),
+  bash("git log --format=%s | grep message"),
   bash("dotnet run --project Src/LeakFindr.Cli -- sync"),
 ];
 

@@ -21,6 +21,11 @@
 *.sqlite*
 *.enc
 
+# Saved mail - NEVER commit. Tests build theirs at run time.
+*.msg
+*.pst
+*.ost
+
 # Logs and dumps (a crash dump can hold a secret that was in memory)
 /logs/
 *.log

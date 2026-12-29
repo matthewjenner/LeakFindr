@@ -31,6 +31,17 @@ public sealed class SecurityScaffoldingTests
             .And.Contain("node --test .claude/hooks/guard.test.mjs")
             .And.Contain("./scripts/check-vulnerable.sh");
 
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("msg")]
+    [InlineData("pst")]
+    [InlineData("ost")]
+    public void BankDataAndMailAreKeptFromGitAndFromClaude(string extension)
+    {
+        File.ReadAllLines(RepositoryPaths.Resolve(".gitignore")).Should().Contain("*." + extension);
+        Text(".claude/settings.json").Should().Contain($"\"Read(**/*.{extension})\"");
+    }
+
     [Fact]
     public void ClaudeIsGuardedOnEveryToolCall()
     {
