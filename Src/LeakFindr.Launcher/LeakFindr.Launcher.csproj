@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Two buttons -> LeakFindrLauncher.exe. It starts the bank app or the mail program, and holds nothing itself. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(LeakFindrMinWindows)</SupportedOSPlatformVersion>
+    <AssemblyName>LeakFindrLauncher</AssemblyName>
+    <RootNamespace>LeakFindr.Launcher</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <LeakFindrDarkroom>true</LeakFindrDarkroom>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeakFindr.Launcher.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <!-- Built first, but not referenced: neither program's code can be loaded into this one. -->
+  <ItemGroup>
+    <ProjectReference Include="../LeakFindr.App/LeakFindr.App.csproj" ReferenceOutputAssembly="false" Private="false" OutputItemType="LaunchedProgram" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Include="../LeakFindr.Mail.App/LeakFindr.Mail.App.csproj" ReferenceOutputAssembly="false" Private="false" OutputItemType="LaunchedProgram" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Each in its own folder next to the launcher, so that they share no file either. -->
+  <Target Name="CopyLaunchedPrograms" AfterTargets="Build">
+    <ItemGroup>
+      <LaunchedFile Include="%(LaunchedProgram.RootDir)%(LaunchedProgram.Directory)**" Program="%(LaunchedProgram.Filename)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LaunchedFile)" DestinationFiles="@(LaunchedFile->'$(OutDir)%(Program)/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

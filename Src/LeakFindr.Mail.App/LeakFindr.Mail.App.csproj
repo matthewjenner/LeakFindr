@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The mail window -> LeakFindrMail.exe. A view and thin view models only, and nothing of the bank app. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(LeakFindrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(LeakFindrMinWindows)</SupportedOSPlatformVersion>
+    <AssemblyName>LeakFindrMail</AssemblyName>
+    <RootNamespace>LeakFindr.Mail.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <LeakFindrDarkroom>true</LeakFindrDarkroom>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeakFindr.Mail.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LeakFindr.Mail/LeakFindr.Mail.csproj" />
+  </ItemGroup>
+</Project>

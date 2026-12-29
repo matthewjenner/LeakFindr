@@ -1,0 +1,34 @@
+<!--
+    Darkroom, Matt's house look: one blue for actions and where you are; amber only for what needs care.
+    Compiled into each program that has a window. The programs share this look and nothing else.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="SystemAccentColor">#2563EB</Color>
+            <Color x:Key="SystemAccentColorLight1">#3B76F0</Color>
+            <Color x:Key="SystemAccentColorLight2">#6E9CF5</Color>
+            <Color x:Key="SystemAccentColorLight3">#A3C1FA</Color>
+            <Color x:Key="SystemAccentColorDark1">#1D4FC4</Color>
+            <Color x:Key="SystemAccentColorDark2">#173FA0</Color>
+            <Color x:Key="SystemAccentColorDark3">#11307B</Color>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <SolidColorBrush x:Key="Ground" Color="#111214" />
+    <SolidColorBrush x:Key="Rail" Color="#16171A" />
+    <SolidColorBrush x:Key="Panel" Color="#1A1B1F" />
+    <SolidColorBrush x:Key="Raised" Color="#24262B" />
+    <SolidColorBrush x:Key="Line" Color="#2A2C31" />
+    <SolidColorBrush x:Key="Ink" Color="#ECEAE6" />
+    <SolidColorBrush x:Key="Muted" Color="#A3A19C" />
+    <SolidColorBrush x:Key="Accent" Color="#2563EB" />
+    <SolidColorBrush x:Key="AccentText" Color="#8DB2FF" />
+    <SolidColorBrush x:Key="Attention" Color="#F5D9A8" />
+    <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <SolidColorBrush x:Key="TextControlBackground" Color="#111214" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#15161A" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#111214" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#33353B" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#45474E" />
+</ResourceDictionary>

@@ -7,6 +7,7 @@
     <AssemblyName>LeakFindr</AssemblyName>
     <RootNamespace>LeakFindr.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <LeakFindrDarkroom>true</LeakFindrDarkroom>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>

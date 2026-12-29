@@ -4,4 +4,9 @@
     imported after the packages' targets), so nothing is sent, on any machine. ArchitectureTests keep it here.
   -->
   <Target Name="AvaloniaStats" />
+
+  <!-- The look, compiled into every program that asks for it. -->
+  <ItemGroup Condition="'$(LeakFindrDarkroom)' == 'true'">
+    <AvaloniaXaml Include="$(MSBuildThisFileDirectory)Src/Shared/*.axaml" Link="Theme/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

@@ -30,7 +30,11 @@ public sealed class ArchitectureTests
         ("processes", @"\bSystem\.Diagnostics\.Process\b|\bProcess\.Start\b"),
     ];
 
-    private static readonly string[] MailProjects = ["LeakFindr.Mail", "LeakFindr.Mail.Cli"];
+    private static readonly string[] MailProjects = ["LeakFindr.Mail", "LeakFindr.Mail.Cli", "LeakFindr.Mail.App"];
+    private static readonly string[] UiPackages = ["Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "CommunityToolkit.Mvvm"];
+
+    // The one place that writes: the folder and the old address, so that they need not be typed every time.
+    private const string MailSettingsFile = "MailSettingsStore.cs";
 
     // The mail program reads a folder and shows what it found. It reaches nothing and changes nothing.
     private static readonly (string What, string Pattern)[] NotInMail =
@@ -65,8 +69,8 @@ public sealed class ArchitectureTests
     [Fact]
     public void FrontEndPackagesAreTheApprovedOnes()
     {
-        References("LeakFindr.App", "PackageReference").Should()
-            .BeEquivalentTo("Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "CommunityToolkit.Mvvm");
+        foreach (string project in new[] { "LeakFindr.App", "LeakFindr.Mail.App", "LeakFindr.Launcher" })
+            References(project, "PackageReference").Should().BeEquivalentTo(UiPackages);
         References("LeakFindr.Cli", "PackageReference").Should().BeEquivalentTo("Spectre.Console.Cli");
     }
 
@@ -107,14 +111,29 @@ public sealed class ArchitectureTests
     {
         References("LeakFindr.Mail", "ProjectReference").Should().BeEmpty();
         References("LeakFindr.Mail.Cli", "ProjectReference").Should().Equal("LeakFindr.Mail");
-        foreach (string project in MailProjects)
+        References("LeakFindr.Mail.App", "ProjectReference").Should().Equal("LeakFindr.Mail");
+        foreach (string project in new[] { "LeakFindr.Mail", "LeakFindr.Mail.Cli" })
             References(project, "PackageReference").Should().BeEmpty();
         foreach (string project in SharedProjects.Concat(FrontEnds))
             References(project, "ProjectReference").Should().NotContain(r => r.StartsWith("LeakFindr.Mail", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void TheMailProgramOnlyReadsFiles() => MailProjects.SelectMany(p => Violations(p, NotInMail)).Should().BeEmpty();
+    public void TheMailProgramOnlyReadsFilesExceptForItsSettings()
+    {
+        MailProjects.SelectMany(p => Violations(p, NotInMail)).Where(v => !v.Contains(MailSettingsFile)).Should().BeEmpty();
+        Violations("LeakFindr.Mail", NotInMail).Should().ContainSingle().Which.Should().EndWith(MailSettingsFile + ": changing files");
+        Violations("LeakFindr.Mail.App", NotInFrontEnds).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheLauncherLoadsNeitherProgramAndTouchesNothing()
+    {
+        XElement[] programs = [.. XDocument.Load(RepositoryPaths.Resolve("Src/LeakFindr.Launcher/LeakFindr.Launcher.csproj")).Descendants("ProjectReference")];
+        programs.Should().HaveCount(2).And.OnlyContain(p =>
+            (string?)p.Attribute("ReferenceOutputAssembly") == "false" && (string?)p.Attribute("ExcludeAssets") == "all");
+        Violations("LeakFindr.Launcher", NotInFrontEnds).Should().BeEmpty();
+    }
 
     [Theory]
     [InlineData("new HttpClient()")]

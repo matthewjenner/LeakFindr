@@ -6,6 +6,8 @@
     <Project Path="Src/LeakFindr.Cli/LeakFindr.Cli.csproj" />
     <Project Path="Src/LeakFindr.Mail/LeakFindr.Mail.csproj" />
     <Project Path="Src/LeakFindr.Mail.Cli/LeakFindr.Mail.Cli.csproj" />
+    <Project Path="Src/LeakFindr.Mail.App/LeakFindr.Mail.App.csproj" />
+    <Project Path="Src/LeakFindr.Launcher/LeakFindr.Launcher.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/LeakFindr.Core.Tests/LeakFindr.Core.Tests.csproj" />
@@ -13,5 +15,7 @@
     <Project Path="Tests/LeakFindr.App.Tests/LeakFindr.App.Tests.csproj" />
     <Project Path="Tests/LeakFindr.Cli.Tests/LeakFindr.Cli.Tests.csproj" />
     <Project Path="Tests/LeakFindr.Mail.Tests/LeakFindr.Mail.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.Mail.App.Tests/LeakFindr.Mail.App.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.Launcher.Tests/LeakFindr.Launcher.Tests.csproj" />
   </Folder>
 </Solution>

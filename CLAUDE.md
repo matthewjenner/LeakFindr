@@ -62,24 +62,31 @@ Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) a
 
 1. **Subscriptions to cancel:** price, rhythm, last mail, next renewal, and why it was flagged.
 2. **Junk to stop:** bulk senders, by how much they send, and whether they offer a way to unsubscribe.
-3. **Accounts to move:** services that write to an old address and look like an account there. Matt types the old
-   address in the window; it is never stored or written in this repository.
+3. **Accounts to move:** services that write to an old address and look like an account there. Matt enters the
+   old address once in the window's settings; it is never written in this repository.
 
 Rules:
 
-- It has no sign-in, no network code and no provider's code, and it stores nothing: results are gone when it closes.
-  It opens the files for reading only, and never loads anything of the bank app's.
+- It has no sign-in, no network code and no provider's code. It stores two settings, the folder and the old address, since
+  Matt does not want to type them every time (`MailSettingsStore`, in `%APPDATA%/LeakFindrMail`, which the guard covers).
+  Nothing from the mail is stored: results are gone when it closes.
+- It opens the mail for reading only, and never loads anything of the bank app's.
 - Mail is hostile input: plain text only, no HTML, remote images or attachments, and no link can be clicked. A sender that
   fails email authentication is marked as suspicious, since fake renewal notices are a common scam.
 - The launcher holds no secrets and runs one program at a time: the first has ended before the second starts.
 - The program does the finding; Matt does the canceling, unsubscribing and moving.
 - Limit to state plainly: none of this protects against malware running as the same Windows user.
 
-Steps, each shown to Matt: guard change (done), `.msg` reader (done; it read real newsletters), detection (built; Matt
-tries it on real mail), window and launcher, then an attempt to run it in a Windows AppContainer without network access.
+Steps, each shown to Matt: guard change (done), `.msg` reader (done; it read real newsletters), detection (done; tried on real
+mail), window and launcher (built; Matt tries them), then an attempt to run it in a Windows AppContainer without network
+access.
 
-- `leakfindr-mail-cli <folder>` prints counts that are safe to share. `--show` adds the three lists and asks for the old
-  address (asked, not an argument: a shell keeps those), `--mail` lists every message. Both are for Matt only.
+- `leakfindr-mail-cli [folder]` prints counts that are safe to share. `--show` adds the three lists, `--mail` lists every
+  message; both are for Matt only. It uses the window's settings, and asks for the address when there is none (it is not
+  an argument: a shell keeps those).
+- The launcher references neither program: the build puts each in its own folder next to it. It starts one only when
+  neither is running, whoever started it.
+- `Src/Shared` holds the look (Darkroom), compiled into each program by `LeakFindrDarkroom` in its project file.
 - `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
   subject, since advertising is full of "renews" and "your account".
 - `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.
@@ -128,6 +135,9 @@ Src/LeakFindr.App        Avalonia, thin   -> LeakFindr.exe
 Src/LeakFindr.Cli        Spectre, thin    -> leakfindr-cli.exe
 Src/LeakFindr.Mail       the mail program's logic: no packages, no network, no reference to the bank app
 Src/LeakFindr.Mail.Cli   tries the mail reader on a folder -> leakfindr-mail-cli.exe
+Src/LeakFindr.Mail.App   the mail window  -> LeakFindrMail.exe
+Src/LeakFindr.Launcher   starts the bank app or the mail program -> LeakFindrLauncher.exe
+Src/Shared               the look of all three windows
 Tests/<project>.Tests    one test project per Src project
 scripts/                 bash only, also on Windows
 ```
@@ -165,6 +175,7 @@ dotnet test --solution LeakFindr.slnx           # unit, canary, architecture, he
                                                 # sandbox keys are stored, and are skipped until then
 dotnet run --project Src/LeakFindr.Cli -- <command>   # --help lists them
                                                 # the sandbox, unless Matt adds the live option
+dotnet run --project Src/LeakFindr.Launcher     # both windows; Matt runs it, as the mail one reads real mail
 git config core.hooksPath .githooks             # once per clone: the gitleaks pre-commit hook
 node --test .claude/hooks/guard.test.mjs        # the guard's tests
 gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI does

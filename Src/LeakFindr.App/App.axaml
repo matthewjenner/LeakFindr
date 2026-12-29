@@ -3,36 +3,11 @@
              xmlns:s="using:LeakFindr.Core.Services"
              x:Class="LeakFindr.App.App"
              RequestedThemeVariant="Dark">
-    <!-- Darkroom, Matt's house look: one blue for actions and where you are; amber only for what needs care. -->
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Dark">
-                    <Color x:Key="SystemAccentColor">#2563EB</Color>
-                    <Color x:Key="SystemAccentColorLight1">#3B76F0</Color>
-                    <Color x:Key="SystemAccentColorLight2">#6E9CF5</Color>
-                    <Color x:Key="SystemAccentColorLight3">#A3C1FA</Color>
-                    <Color x:Key="SystemAccentColorDark1">#1D4FC4</Color>
-                    <Color x:Key="SystemAccentColorDark2">#173FA0</Color>
-                    <Color x:Key="SystemAccentColorDark3">#11307B</Color>
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-            <SolidColorBrush x:Key="Ground" Color="#111214" />
-            <SolidColorBrush x:Key="Rail" Color="#16171A" />
-            <SolidColorBrush x:Key="Panel" Color="#1A1B1F" />
-            <SolidColorBrush x:Key="Raised" Color="#24262B" />
-            <SolidColorBrush x:Key="Line" Color="#2A2C31" />
-            <SolidColorBrush x:Key="Ink" Color="#ECEAE6" />
-            <SolidColorBrush x:Key="Muted" Color="#A3A19C" />
-            <SolidColorBrush x:Key="Accent" Color="#2563EB" />
-            <SolidColorBrush x:Key="AccentText" Color="#8DB2FF" />
-            <SolidColorBrush x:Key="Attention" Color="#F5D9A8" />
-            <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
-            <SolidColorBrush x:Key="TextControlBackground" Color="#111214" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#15161A" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#111214" />
-            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#33353B" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#45474E" />
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Theme/DarkroomColors.axaml" />
+            </ResourceDictionary.MergedDictionaries>
 
             <!-- Accounts, on their own page and before a new connection is kept. -->
             <DataTemplate x:Key="AccountRow" x:DataType="s:AccountView">
@@ -47,106 +22,6 @@
     </Application.Resources>
     <Application.Styles>
         <FluentTheme />
-        <Style Selector="Window">
-            <Setter Property="Background" Value="{StaticResource Ground}" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
-        </Style>
-
-        <!-- Type -->
-        <Style Selector="TextBlock.title">
-            <Setter Property="FontFamily" Value="{StaticResource Display}" />
-            <Setter Property="FontSize" Value="30" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="LetterSpacing" Value="-0.4" />
-        </Style>
-        <Style Selector="TextBlock.figure">
-            <Setter Property="FontFamily" Value="{StaticResource Display}" />
-            <Setter Property="FontSize" Value="26" />
-            <Setter Property="FontWeight" Value="Medium" />
-        </Style>
-        <Style Selector="TextBlock.heading">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style Selector="TextBlock.label">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="0.8" />
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        </Style>
-        <Style Selector="TextBlock.quiet">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.muted">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        </Style>
-        <Style Selector="TextBlock.number">
-            <Setter Property="TextAlignment" Value="Right" />
-            <Setter Property="FontFeatures" Value="+tnum" />
-        </Style>
-
-        <!-- Tables -->
-        <Style Selector="Grid.row, StackPanel.row, DockPanel.row">
-            <Setter Property="Margin" Value="0,6" />
-        </Style>
-        <Style Selector="Grid.row > TextBlock, StackPanel.row > TextBlock">
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Grid.head > TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-            <Setter Property="FontSize" Value="12" />
-        </Style>
-
-        <!-- Surfaces -->
-        <Style Selector="StackPanel.page">
-            <Setter Property="Margin" Value="32,26" />
-            <Setter Property="Spacing" Value="20" />
-        </Style>
-        <Style Selector="Border.card">
-            <Setter Property="Background" Value="{StaticResource Panel}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="14" />
-            <Setter Property="Padding" Value="20" />
-        </Style>
-        <Style Selector="Border.info">
-            <Setter Property="Background" Value="#16284A" />
-        </Style>
-        <Style Selector="Border.ready">
-            <Setter Property="Background" Value="#183A26" />
-        </Style>
-        <Style Selector="Border.warn">
-            <Setter Property="Background" Value="#3A2A12" />
-        </Style>
-
-        <!-- Controls -->
-        <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="Padding" Value="14,0" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="#3A3C42" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style Selector="Button.accent">
-            <Setter Property="MinHeight" Value="44" />
-            <Setter Property="Padding" Value="22,0" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="Button.danger">
-            <Setter Property="Foreground" Value="#FF9B85" />
-            <Setter Property="BorderBrush" Value="#6B3A30" />
-        </Style>
-        <Style Selector="TextBox, ComboBox">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="MinHeight" Value="36" />
-        </Style>
-        <Style Selector="TextBox">
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
+        <StyleInclude Source="/Theme/DarkroomStyles.axaml" />
     </Application.Styles>
 </Application>

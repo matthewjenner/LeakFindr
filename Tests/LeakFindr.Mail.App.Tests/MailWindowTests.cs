@@ -1,0 +1,255 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace LeakFindr.Mail.App.Tests;
+
+public sealed class MailWindowTests
+{
+    private const string Old = "old.me@example.org";
+
+    [Fact]
+    public Task TheFirstTimeItAsksForTheFolderAndThenRemembersEverything() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness();
+        ui.Shown.Should().Contain("Choose the folder with your saved messages.").And.Contain("None chosen yet");
+        ui.Named<Button>("ReadAgainButton").IsEffectivelyEnabled.Should().BeFalse();
+        ui.Click("ChooseFolderButton");
+        ui.Type("AddressBox", Old);
+        ui.Click("SaveAddressButton");
+        ui.Shown.Should().Contain("You will not be asked again");
+
+        ui.Reopen();
+        ui.ReadFrom.Should().Be(MailHarness.Folder);
+        ui.Shown.Should().Contain("5 messages read").And.Contain("Acme Films").And.Contain("$15.49 monthly");
+        ui.Click("AccountsTab");
+        ui.Shown.Should().Contain("Savings Bank");
+        ui.Click("SettingsTab");
+        ui.Named<TextBox>("AddressBox").Text.Should().Be(Old);
+        ui.Shown.Should().Contain(MailHarness.Folder);
+    });
+
+    [Fact]
+    public Task NothingFromTheMailIsStored() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        ui.Click("AccountsTab");
+        ui.Click(ui.All<CheckBox>().First());
+        ui.Shown.Should().Contain("1 of 2 ticked.");
+        ui.SettingsText.Should().Contain(Old).And.NotContain("Acme").And.NotContain("Savings").And.NotContain("invalid");
+        ui.Reopen();
+        ui.Click("AccountsTab");
+        ui.Shown.Should().Contain("2 to move.");
+    });
+
+    [Fact]
+    public Task ASuspiciousSenderStandsOut() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        ui.All<Border>().Count(b => b.Classes.Contains("card") && b.Classes.Contains("warn")).Should().Be(1);
+        ui.Shown.Should().Contain("SUSPICIOUS");
+    });
+
+    [Fact]
+    public Task WithoutAnAddressTheAccountsPageSaysWhatToDo() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        ui.Click("AccountsTab");
+        ui.Shown.Should().Contain("Save your old address in Settings");
+    });
+
+    [Fact]
+    public Task AWrongAddressIsNotSavedAndAnEmptyOneIsForgotten() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        ui.Click("SettingsTab");
+        ui.Type("AddressBox", "nonsense");
+        ui.Click("SaveAddressButton");
+        ui.Shown.Should().Contain("That is not a mail address.");
+        ui.SettingsText.Should().Contain(Old);
+        ui.Named<TextBox>("AddressBox").Text = "";
+        ui.Click("SaveAddressButton");
+        ui.Shown.Should().Contain("Forgotten.");
+        ui.SettingsText.Should().NotContain(Old).And.Contain("Folder");
+    });
+
+    [Fact]
+    public Task AProblemIsShownWithoutQuotingTheMail() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder));
+        ui.Read = _ => throw new InvalidOperationException("from someone@example.org");
+        ui.Click("ReadAgainButton");
+        ui.Shown.Should().Contain("InvalidOperationException").And.Contain("Nothing was read.").And.NotContain("someone@").And.NotContain("Acme Films");
+        ui.Read = _ => throw new MailFileException("There is no folder with that name.");
+        ui.Click("ReadAgainButton");
+        ui.Shown.Should().Contain("There is no folder with that name.");
+    });
+
+    [Fact]
+    public Task InAClaudeSessionNeitherMailNorSettingsAreRead() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old), claude: true);
+        ui.ReadFrom.Should().BeNull();
+        ui.Shown.Should().Contain("Mail is not read in a Claude Code session.");
+        ui.Click("SettingsTab");
+        ui.Shown.Should().NotContain(Old).And.NotContain(MailHarness.Folder);
+    });
+
+    [Fact]
+    public Task Screens() => TestApp.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("LEAKFINDR_SHOTS") is not { Length: > 0 } folder)
+            return;
+        using var ui = new MailHarness(new MailSettings(MailHarness.Folder, Old));
+        foreach (string tab in new[] { "Subscriptions", "Junk", "Accounts", "Settings" })
+        {
+            ui.Click(tab + "Tab");
+            ui.Save(Path.Combine(folder, "mail-" + tab.ToLowerInvariant() + ".png"));
+        }
+    });
+}
+
+/// <summary>The real App on Avalonia's headless platform (Avalonia.Headless.XUnit fails discovery on xunit.v3 4).</summary>
+public static class TestApp
+{
+    private static readonly Lazy<HeadlessUnitTestSession> Session = new(() => HeadlessUnitTestSession.StartNew(typeof(TestApp)));
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+
+    public static Task Run(Action test) => Session.Value.Dispatch(test, TestContext.Current.CancellationToken);
+}
+
+/// <summary>The real window and the real settings file, with made-up mail.</summary>
+internal sealed class MailHarness : IDisposable, IFolderPicker
+{
+    public const string Folder = "Z:/saved";
+
+    private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("LeakFindr.Mail.App.Tests");
+    private readonly bool _claude;
+    private MailViewModel _model = null!;
+    private MainWindow _window = null!;
+
+    public MailHarness(MailSettings? saved = null, bool claude = false)
+    {
+        if (saved is not null)
+            new MailSettingsStore(SettingsFile, _ => null).Save(saved);
+        _claude = claude;
+        Open();
+    }
+
+    public Func<string, MailFolderContent> Read { get; set; } = _ => new MailFolderContent(
+    [
+        Mail("Acme Films", "x@acmefilms.invalid", "Your plan renews soon", "Your monthly plan renews on January 12 for $15.49."),
+        Mail("Acme Films", "x@acmefilms.invalid", "Your plan renews today", "Pay $499.00 now.") with { SenderCheck = SenderCheck.Failed },
+        Mail("Savings Bank", "x@savingsbank.invalid", "Your statement is ready", ""),
+        Mail("Loud Deals", "x@louddeals.invalid", "Everything must go", "Unsubscribe") with { CanUnsubscribe = true, IsBulk = true },
+        Mail("Friend", "friend@example.net", "Lunch?", ""),
+    ], 0);
+
+    public string? ReadFrom { get; private set; }
+
+    public string SettingsText => File.ReadAllText(SettingsFile);
+
+    private string SettingsFile => Path.Combine(_temp.FullName, "LeakFindrMail", "settings.json");
+
+    public string Shown => string.Join("\n", All<Control>().Select(c => c switch
+    {
+        TextBlock { Inlines: { Count: > 0 } inlines } => inlines.Text,
+        TextBlock text => text.Text,
+        TextBox box => box.Text,
+        _ => null,
+    }));
+
+    public Task<string?> PickAsync() => Task.FromResult<string?>(Folder);
+
+    public IEnumerable<T> All<T>() where T : Control => _window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
+
+    public T Named<T>(string name) where T : Control =>
+        All<T>().FirstOrDefault(c => c.Name == name) ?? throw new InvalidOperationException("Not shown: " + name);
+
+    public void Click(string name) => Click(Named<Control>(name));
+
+    /// <summary>A real click. Fails when something covers the control or it cannot be used.</summary>
+    public void Click(Control control)
+    {
+        control.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        // What is under the mouse is known only once a frame has been drawn.
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        Point at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), _window)!.Value;
+        if (_window.InputHitTest(at) is not Visual hit || (hit != control && !control.IsVisualAncestorOf(hit)))
+            throw new InvalidOperationException(control.Name + " cannot be clicked");
+        _window.MouseMove(at, RawInputModifiers.None);
+        _window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+        _window.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+        Settle();
+    }
+
+    public void Type(string box, string text)
+    {
+        Click(box);
+        Named<TextBox>(box).SelectAll();
+        _window.KeyTextInput(text);
+        Settle();
+    }
+
+    /// <summary>Closes the window and opens a new one, as the next time it is used.</summary>
+    public void Reopen()
+    {
+        _window.Close();
+        ReadFrom = null;
+        Open();
+    }
+
+    public void Save(string file)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        using WriteableBitmap frame = _window.CaptureRenderedFrame()!;
+        frame.Save(file, PngBitmapEncoderOptions.Default);
+    }
+
+    public void Dispose()
+    {
+        _window.Close();
+        Dispatcher.UIThread.RunJobs();
+        _temp.Delete(recursive: true);
+    }
+
+    private void Open()
+    {
+        var store = new MailSettingsStore(SettingsFile, _ => _claude ? "1" : null);
+        _model = new MailViewModel(store, (folder, _) => { ReadFrom = folder; return Read(folder); }, this, () => new DateOnly(2026, 12, 29));
+        _window = new MainWindow { DataContext = _model };
+        _window.Show();
+        Task started = _model.StartAsync();
+        Settle();
+        started.IsCompletedSuccessfully.Should().BeTrue();
+    }
+
+    private void Settle()
+    {
+        long started = Stopwatch.GetTimestamp();
+        Dispatcher.UIThread.RunJobs();
+        while (_model.IsReading)
+        {
+            if (Stopwatch.GetElapsedTime(started) > TimeSpan.FromSeconds(10))
+                throw new TimeoutException("The window did not settle.");
+            Thread.Sleep(5);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static MailMessage Mail(string name, string from, string subject, string text) =>
+        new(name, from, ["old.me@example.org"], new DateTimeOffset(new DateTime(2026, 12, 20, 12, 0, 0)), subject, text,
+            HasHeaders: true, CanUnsubscribe: false, IsBulk: false, SenderCheck.Passed);
+}

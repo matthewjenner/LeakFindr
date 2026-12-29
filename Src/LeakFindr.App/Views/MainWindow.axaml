@@ -7,34 +7,6 @@
         Title="{Binding Title}"
         Width="1180" Height="820" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
-    <Window.Styles>
-        <Style Selector="TabItem">
-            <Setter Property="Foreground" Value="#C9C7C2" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <!-- Not the theme's part names, so its own colors stay off. -->
-                    <Border Name="Pill" Background="{TemplateBinding Background}" CornerRadius="10" Height="44" Padding="14,0" Margin="0,0,0,4">
-                        <ContentPresenter Name="Label" Content="{TemplateBinding Header}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="TabItem:pointerover">
-            <Setter Property="Background" Value="{StaticResource Raised}" />
-        </Style>
-        <Style Selector="TabItem:focus-visible /template/ Border#Pill">
-            <Setter Property="BorderBrush" Value="{StaticResource AccentText}" />
-            <Setter Property="BorderThickness" Value="2" />
-        </Style>
-        <Style Selector="TabItem:selected">
-            <Setter Property="Background" Value="{StaticResource Accent}" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-    </Window.Styles>
-
     <Panel>
         <DockPanel>
             <!-- Whose money this is: always in sight. -->

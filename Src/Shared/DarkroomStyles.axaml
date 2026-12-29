@@ -1,0 +1,132 @@
+<!-- See DarkroomColors.axaml. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{StaticResource Ground}" />
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+
+    <!-- Type -->
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontFamily" Value="{StaticResource Display}" />
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LetterSpacing" Value="-0.4" />
+    </Style>
+    <Style Selector="TextBlock.figure">
+        <Setter Property="FontFamily" Value="{StaticResource Display}" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="0.8" />
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.quiet">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.number">
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+
+    <!-- Tables -->
+    <Style Selector="Grid.row, StackPanel.row, DockPanel.row">
+        <Setter Property="Margin" Value="0,6" />
+    </Style>
+    <Style Selector="Grid.row > TextBlock, StackPanel.row > TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.head > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- Surfaces -->
+    <Style Selector="StackPanel.page">
+        <Setter Property="Margin" Value="32,26" />
+        <Setter Property="Spacing" Value="20" />
+    </Style>
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{StaticResource Panel}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+    <Style Selector="Border.info">
+        <Setter Property="Background" Value="#16284A" />
+    </Style>
+    <Style Selector="Border.ready">
+        <Setter Property="Background" Value="#183A26" />
+    </Style>
+    <Style Selector="Border.warn">
+        <Setter Property="Background" Value="#3A2A12" />
+    </Style>
+
+    <!-- Controls -->
+    <Style Selector="Button">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="#3A3C42" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.accent">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.danger">
+        <Setter Property="Foreground" Value="#FF9B85" />
+        <Setter Property="BorderBrush" Value="#6B3A30" />
+    </Style>
+    <Style Selector="TextBox, ComboBox">
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+    <Style Selector="TextBox">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- Pages, listed at the side -->
+    <Style Selector="TabItem">
+        <Setter Property="Foreground" Value="#C9C7C2" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <!-- Not the theme's part names, so its own colors stay off. -->
+                <Border Name="Pill" Background="{TemplateBinding Background}" CornerRadius="10" Height="44" Padding="14,0" Margin="0,0,0,4">
+                    <ContentPresenter Name="Label" Content="{TemplateBinding Header}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabItem:pointerover">
+        <Setter Property="Background" Value="{StaticResource Raised}" />
+    </Style>
+    <Style Selector="TabItem:focus-visible /template/ Border#Pill">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentText}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="TabItem:selected">
+        <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+</Styles>

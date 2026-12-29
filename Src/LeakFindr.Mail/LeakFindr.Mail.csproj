@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Reads saved mail. No packages, no other project (the bank app's keys and data are out of reach), no network, and
-    files are only ever opened for reading (ArchitectureTests).
+    mail is only ever opened for reading (ArchitectureTests). MailSettingsStore writes the one file there is.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LeakFindr.Mail.Tests" />
+    <InternalsVisibleTo Include="LeakFindr.Mail.App.Tests" />
   </ItemGroup>
 </Project>

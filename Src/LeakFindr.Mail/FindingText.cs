@@ -42,6 +42,9 @@ public static class FindingText
 
     public static string Describe(AccountFound found) => "last wrote to the old address " + Day(found.LastMail);
 
+    /// <summary>What went wrong. Of an unexpected error only the kind: its message could quote the mail.</summary>
+    public static string Problem(Exception error) => error is MailFileException ? error.Message : error.GetType().Name;
+
     private static string Warning(Doubt doubt) => doubt == Doubt.FailedCheck
         ? "SUSPICIOUS: it did not come from who it says. Click nothing in it, and block it."
         : "SUSPICIOUS: a company does not bill from a personal address. Click nothing in it, and block it.";

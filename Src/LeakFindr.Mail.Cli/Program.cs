@@ -9,7 +9,7 @@ internal static class Program
     {
         // Subjects are full of characters that the console's own encoding does not have.
         Console.OutputEncoding = Encoding.UTF8;
-        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
+        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), MailSettingsStore.ForThisUser().Load, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
     }
 }
 
@@ -22,23 +22,22 @@ internal static class MailCli
     private const string Show = "--show";
     private const string ShowMail = "--mail";
 
+    /// <param name="settings">What the mail window has saved. Used here, never changed.</param>
     /// <param name="ask">Reads one line from the person at the keyboard.</param>
-    public static int Run(string[] args, TextWriter output, Func<string, MailFolderContent> read, Func<string?> ask, DateOnly today)
+    public static int Run(
+        string[] args, TextWriter output, Func<string, MailFolderContent> read, Func<MailSettings> settings, Func<string?> ask, DateOnly today)
     {
         string[] folders = [.. args.Where(a => a is not (Show or ShowMail))];
-        if (folders.Length != 1 || folders[0].StartsWith('-'))
-        {
-            output.WriteLine("Usage: leakfindr-mail-cli <folder> [--show] [--mail]");
-            output.WriteLine("Counts what could be read from the messages in a folder. For your eyes only:");
-            output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
-            output.WriteLine("  --mail  lists every message");
-            return 1;
-        }
+        if (folders.Length > 1 || folders.Any(f => f.StartsWith('-')))
+            return Explain(output);
         try
         {
-            MailFolderContent content = read(folders[0]);
+            MailSettings saved = settings();
+            if ((folders.FirstOrDefault() ?? saved.Folder) is not { } folder)
+                return Explain(output);
+            MailFolderContent content = read(folder);
             bool show = args.Contains(Show), showMail = args.Contains(ShowMail);
-            string? oldAddress = show && content.Messages.Count > 0 ? AskOldAddress(output, ask) : null;
+            string? oldAddress = show && content.Messages.Count > 0 ? saved.OldAddress ?? AskOldAddress(output, ask) : null;
             Findings found = Findings.From(content.Messages, oldAddress, today);
             if (show || showMail)
             {
@@ -55,15 +54,20 @@ internal static class MailCli
             Count(found, oldAddress is not null, output);
             return content.Messages.Count > 0 ? 0 : 1;
         }
-        catch (MailFileException error)
-        {
-            output.WriteLine("error: " + error.Message);
-        }
         catch (Exception error)
         {
-            // Only the kind of error: its message could quote the mail.
-            output.WriteLine("error: " + error.GetType().Name);
+            output.WriteLine("error: " + FindingText.Problem(error));
+            return 1;
         }
+    }
+
+    private static int Explain(TextWriter output)
+    {
+        output.WriteLine("Usage: leakfindr-mail-cli [folder] [--show] [--mail]");
+        output.WriteLine("Counts what could be read from the messages in a folder: the one saved in the mail window, unless you name");
+        output.WriteLine("another. For your eyes only:");
+        output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
+        output.WriteLine("  --mail  lists every message");
         return 1;
     }
 
@@ -76,7 +80,7 @@ internal static class MailCli
             string? answer = ask()?.Trim();
             if (string.IsNullOrEmpty(answer))
                 return null;
-            if (answer.IndexOf('@') is > 0 and int at && at < answer.Length - 1 && !answer.Contains(' '))
+            if (MailSettings.IsAddress(answer))
                 return answer;
             output.WriteLine("That is not a mail address. Try again, or press Enter to skip.");
         }

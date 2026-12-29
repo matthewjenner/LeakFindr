@@ -1,0 +1,159 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:LeakFindr.Mail"
+        xmlns:vm="using:LeakFindr.Mail.App"
+        x:Class="LeakFindr.Mail.App.MainWindow"
+        x:DataType="vm:MailViewModel"
+        Title="LeakFindr Mail"
+        Width="1080" Height="800" MinWidth="800" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <!-- Everything from the mail is plain text: no link, picture or formatting. -->
+        <DataTemplate x:Key="FoundRow" x:DataType="vm:FoundRow">
+            <Border Classes="card" Classes.warn="{Binding IsSuspicious}" Padding="20,14" Margin="0,0,0,10">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding From}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Facts}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock Classes="quiet" Text="{Binding Advice}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="info" Padding="20,8">
+            <DockPanel>
+                <Button x:Name="ReadAgainButton" DockPanel.Dock="Right" Content="Read again" Command="{Binding ReadAgainCommand}" IsEnabled="{Binding IsFree}" />
+                <TextBlock x:Name="StatusText" Text="{Binding Status}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Padding="0" SelectedIndex="{Binding Page}" IsEnabled="{Binding IsFree}">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="200" Background="{StaticResource Rail}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                            <StackPanel Margin="16,22,16,16">
+                                <TextBlock Text="LeakFindr Mail" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="Medium" Margin="14,0,0,24" />
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </StackPanel>
+                        </Border>
+                        <DockPanel x:DataType="vm:MailViewModel">
+                            <Border x:Name="ProblemBar" DockPanel.Dock="Top" Classes="warn" Padding="20,10"
+                                    IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissCommand}" />
+                                    <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource Attention}" />
+                                </DockPanel>
+                            </Border>
+                            <ContentPresenter Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}"
+                                              ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                        </DockPanel>
+                    </DockPanel>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </TabControl.ItemsPanel>
+
+            <TabItem x:Name="SubscriptionsTab" Header="Subscriptions">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="title" Text="Subscriptions" />
+                        <TextBlock Classes="quiet" Text="Trials that are ending first, then what costs the most in a year. To cancel, go to the company's own site: never through a link in a message." />
+                        <TextBlock Text="None found in these messages." IsVisible="{Binding !Subscriptions.Count}" />
+                        <ItemsControl ItemsSource="{Binding Subscriptions}" ItemTemplate="{StaticResource FoundRow}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="JunkTab" Header="Junk">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="title" Text="Junk" />
+                        <TextBlock Classes="quiet" Text="Who sends the most comes first. Unsubscribe or block in Outlook." />
+                        <TextBlock Text="None found in these messages." IsVisible="{Binding !Junk.Count}" />
+                        <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource FoundRow}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="AccountsTab" Header="Accounts to move">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="title" Text="Accounts to move" />
+                        <TextBlock x:Name="ProgressText" Classes="heading" Text="{Binding Progress}" TextWrapping="Wrap" />
+                        <TextBlock Classes="quiet" Text="Ticks last until you close this window. An account that has written to your new address moves to the list at the end by itself." />
+                        <ItemsControl ItemsSource="{Binding Accounts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AccountGroup">
+                                    <Border Classes="card" Margin="0,0,0,14">
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <ItemsControl ItemsSource="{Binding Accounts}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:AccountRow">
+                                                        <CheckBox Classes="account" IsChecked="{Binding Done}" Margin="0,4">
+                                                            <StackPanel Margin="6,0,0,0">
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Classes="muted" TextTrimming="CharacterEllipsis">
+                                                                    <Run Text="{Binding From}" /><Run Text=", " /><Run Text="{Binding Facts}" />
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </CheckBox>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border x:Name="MovedPanel" Classes="card ready" IsVisible="{Binding !!Moved.Count}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="heading" Text="Seem to be moved already" />
+                                <ItemsControl ItemsSource="{Binding Moved}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AccountFound">
+                                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding From}" TextTrimming="CharacterEllipsis" Margin="0,3" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="SettingsTab" Header="Settings">
+                <ScrollViewer>
+                    <StackPanel Classes="page" MaxWidth="720" HorizontalAlignment="Left">
+                        <TextBlock Classes="title" Text="Settings" />
+                        <TextBlock Classes="quiet" Text="These two are remembered on this PC. Nothing from your mail is ever stored." />
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="Folder with your saved messages" />
+                                <TextBlock x:Name="FolderText" Classes="quiet" Text="{Binding FolderText}" />
+                                <Button x:Name="ChooseFolderButton" Content="Choose folder" Command="{Binding ChooseFolderCommand}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="Old address" />
+                                <TextBlock Classes="quiet" Text="The one you want to move your accounts away from. Empty it and save to forget it." />
+                                <TextBox x:Name="AddressBox" Text="{Binding OldAddress}" MaxLength="320" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Button x:Name="SaveAddressButton" Content="Save" Command="{Binding SaveAddressCommand}" />
+                                    <TextBlock x:Name="AddressNote" Classes="muted" Text="{Binding AddressNote}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

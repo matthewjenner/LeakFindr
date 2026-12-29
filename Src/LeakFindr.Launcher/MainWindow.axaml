@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:LeakFindr.Launcher"
+        x:Class="LeakFindr.Launcher.MainWindow"
+        x:DataType="l:LauncherViewModel"
+        Title="LeakFindr"
+        Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Classes="page">
+        <TextBlock Classes="title" Text="LeakFindr" />
+        <Grid ColumnDefinitions="*,16,*" IsEnabled="{Binding IsFree}">
+            <Button x:Name="BankButton" Classes="accent" Content="Bank" Command="{Binding OpenBankCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <Button x:Name="MailButton" Grid.Column="2" Classes="accent" Content="Mail" Command="{Binding OpenMailCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        </Grid>
+        <TextBlock x:Name="StatusText" Classes="quiet" Text="{Binding Status}" />
+    </StackPanel>
+</Window>

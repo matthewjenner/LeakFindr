@@ -7,6 +7,7 @@ public sealed class MailCliTests : IDisposable
 {
     private static readonly DateOnly Today = new(2026, 12, 29);
 
+    private MailSettings _saved = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("LeakFindr.Mail.Tests").FullName;
 
     [Fact]
@@ -49,6 +50,30 @@ public sealed class MailCliTests : IDisposable
     }
 
     [Fact]
+    public void WhatTheWindowSavedNeedNotBeTyped()
+    {
+        Save("one", new MadeUpMessage().Write());
+        _saved = new MailSettings(_folder, MadeUpMessage.Recipient);
+        Run("--show").Output.Should().Contain("Messages read: 1.").And.Contain("Accounts to move: 1.").And.NotContain("Which old address");
+    }
+
+    [Fact]
+    public void SettingsAreKeptAndDamagedOnesAreLeftOut()
+    {
+        string file = Path.Combine(_folder, "new", "settings.json");
+        var store = new MailSettingsStore(file, _ => null);
+        store.Load().Should().Be(new MailSettings());
+        var settings = new MailSettings(_folder, MadeUpMessage.Recipient);
+        store.Save(settings);
+        store.Load().Should().Be(settings);
+        File.WriteAllText(file, "{ not json");
+        store.Load().Should().Be(new MailSettings());
+        var claude = new MailSettingsStore(file, _ => "1");
+        FluentActions.Invoking(claude.Load).Should().Throw<MailFileException>();
+        FluentActions.Invoking(() => claude.Save(settings)).Should().Throw<MailFileException>();
+    }
+
+    [Fact]
     public void NothingInTheFolderIsChanged()
     {
         byte[] message = new MadeUpMessage().Write();
@@ -69,7 +94,7 @@ public sealed class MailCliTests : IDisposable
     {
         Save("one", new MadeUpMessage().Write());
         var output = new StringWriter();
-        int exit = MailCli.Run([_folder], output, f => MailFolder.Read(f, name => name == variable ? "1" : null, CancellationToken.None), () => null, Today);
+        int exit = MailCli.Run([_folder], output, f => MailFolder.Read(f, name => name == variable ? "1" : null, CancellationToken.None), () => new(), () => null, Today);
         exit.Should().Be(1);
         output.ToString().Should().StartWith("error: Mail is not read in a Claude Code session.");
     }
@@ -87,7 +112,7 @@ public sealed class MailCliTests : IDisposable
     public void AnUnexpectedErrorIsNotQuoted()
     {
         var output = new StringWriter();
-        MailCli.Run([_folder], output, _ => throw new InvalidOperationException("from " + MadeUpMessage.Sender), () => null, Today).Should().Be(1);
+        MailCli.Run([_folder], output, _ => throw new InvalidOperationException("from " + MadeUpMessage.Sender), () => new(), () => null, Today).Should().Be(1);
         output.ToString().Trim().Should().Be("error: InvalidOperationException");
     }
 
@@ -100,14 +125,14 @@ public sealed class MailCliTests : IDisposable
         return path;
     }
 
-    private static (int Exit, string Output) Run(params string[] args) => Run([], args);
+    private (int Exit, string Output) Run(params string[] args) => Run([], args);
 
-    private static (int Exit, string Output) Run(string[] answers, params string[] args)
+    private (int Exit, string Output) Run(string[] answers, params string[] args)
     {
         var output = new StringWriter();
         var typed = new Queue<string>(answers);
         // The tests may themselves run in a Claude session, where only made-up mail like this is read.
-        int exit = MailCli.Run(args, output, folder => MailFolder.Read(folder, _ => null, CancellationToken.None), () => typed.TryDequeue(out string? line) ? line : null, Today);
+        int exit = MailCli.Run(args, output, folder => MailFolder.Read(folder, _ => null, CancellationToken.None), () => _saved, () => typed.TryDequeue(out string? line) ? line : null, Today);
         return (exit, output.ToString());
     }
 }
