@@ -1,0 +1,96 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace LeakFindr.Mail;
+
+/// <summary>The lines a message gathered on its way, newest first. Only some of them can be believed.</summary>
+internal sealed partial class MailHeaders
+{
+    private const int MaxLength = 256 * 1024;
+    private const int MaxAddresses = 100;
+
+    private readonly List<(string Name, string Value)> _lines = [];
+
+    public MailHeaders(string text)
+    {
+        if (text.Length > MaxLength)
+            text = text[..MaxLength];
+        string name = "";
+        var value = new StringBuilder();
+        foreach (ReadOnlySpan<char> raw in text.AsSpan().EnumerateLines())
+        {
+            // A line that starts with a space goes on with the one before.
+            if (raw.Length > 0 && raw[0] is ' ' or '\t')
+            {
+                value.Append(' ').Append(raw.Trim());
+                continue;
+            }
+            Keep();
+            int colon = raw.IndexOf(':');
+            name = colon > 0 ? raw[..colon].Trim().ToString() : "";
+            value.Clear().Append(colon > 0 ? raw[(colon + 1)..].Trim() : default);
+        }
+        Keep();
+
+        void Keep()
+        {
+            if (name.Length > 0)
+                _lines.Add((name, value.ToString()));
+        }
+    }
+
+    public bool Any => _lines.Count > 0;
+
+    public bool CanUnsubscribe => First("List-Unsubscribe") is { Length: > 0 };
+
+    public bool IsBulk =>
+        CanUnsubscribe || First("List-Id") is not null || First("Precedence")?.Trim().ToLowerInvariant() is "bulk" or "list";
+
+    /// <summary>
+    /// The newest result, which the receiving server added. Older ones may have been written by the sender.
+    /// </summary>
+    public SenderCheck SenderCheck
+    {
+        get
+        {
+            string result = First("Authentication-Results") ?? "";
+            Match match = Dmarc().Match(result);
+            return !match.Success ? SenderCheck.Unknown
+                : match.Groups[1].Value.Equals("pass", StringComparison.OrdinalIgnoreCase) ? SenderCheck.Passed
+                : match.Groups[1].Value.Equals("fail", StringComparison.OrdinalIgnoreCase) ? SenderCheck.Failed
+                : SenderCheck.Unknown;
+        }
+    }
+
+    /// <summary>The address in From. A name can hold another address to mislead, so the one in brackets counts.</summary>
+    public string? From
+    {
+        get
+        {
+            string from = First("From") ?? "";
+            int open = from.LastIndexOf('<');
+            return AddressesIn(open >= 0 ? from[open..] : from).FirstOrDefault();
+        }
+    }
+
+    public string? Date => First("Date");
+
+    public IEnumerable<string> Recipients => _lines
+        .Where(l => l.Name.ToLowerInvariant() is "delivered-to" or "x-original-to" or "to" or "cc")
+        .SelectMany(l => AddressesIn(l.Value))
+        .Distinct()
+        .Take(MaxAddresses);
+
+    public static IEnumerable<string> AddressesIn(string text) =>
+        Address().Matches(text).Take(MaxAddresses).Select(m => PlainText.Clean(m.Value).ToLowerInvariant());
+
+    private string? First(string name) =>
+        _lines.Where(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(l => l.Value).FirstOrDefault();
+
+    [GeneratedRegex(@"\bdmarc=([a-z]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Dmarc();
+
+    // Lengths are those mail allows, which also keeps the search short.
+    [GeneratedRegex(@"[^\s<>""'(),;:@\[\]]{1,64}@[a-z0-9][a-z0-9.-]{0,252}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Address();
+}

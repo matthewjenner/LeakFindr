@@ -30,6 +30,17 @@ public sealed class ArchitectureTests
         ("processes", @"\bSystem\.Diagnostics\.Process\b|\bProcess\.Start\b"),
     ];
 
+    private static readonly string[] MailProjects = ["LeakFindr.Mail", "LeakFindr.Mail.Cli"];
+
+    // The mail program reads a folder and shows what it found. It reaches nothing and changes nothing.
+    private static readonly (string What, string Pattern)[] NotInMail =
+    [
+        ("network access", @"\bSystem\.Net\.\w|\bHttp\w+|\bSocket\w*|\bTcp\w+|\bUdp\w+|\bDns\b|\bWebClient\b|\bWebRequest\b|\bSmtp\w+"),
+        ("changing files", @"\bFile\s*\.\s*(?!Exists\b)|\bDirectory\s*\.\s*(?!Exists\b|EnumerateFiles\b)|\bStreamWriter\b|\b(File|Directory)Info\b|\bFileMode\.(?!Open\b)|\bFileAccess\.(?!Read\b)"),
+        ("processes", @"\bSystem\.Diagnostics\b|\bProcess\b"),
+        ("native calls", @"\b(DllImport|LibraryImport)\b"),
+    ];
+
     [Fact]
     public void SharedProjectsUseNoPackages()
     {
@@ -90,6 +101,30 @@ public sealed class ArchitectureTests
         SharedProjects.Concat(FrontEnds)
             .SelectMany(p => Violations(p, [("a listener", @"\b(Http|Tcp)Listener\b|\bKestrel\b|\bWebApplication\b|\.Listen\s*\(")]))
             .Should().BeEmpty();
+
+    [Fact]
+    public void TheMailProgramAndTheBankAppKnowNothingOfEachOther()
+    {
+        References("LeakFindr.Mail", "ProjectReference").Should().BeEmpty();
+        References("LeakFindr.Mail.Cli", "ProjectReference").Should().Equal("LeakFindr.Mail");
+        foreach (string project in MailProjects)
+            References(project, "PackageReference").Should().BeEmpty();
+        foreach (string project in SharedProjects.Concat(FrontEnds))
+            References(project, "ProjectReference").Should().NotContain(r => r.StartsWith("LeakFindr.Mail", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheMailProgramOnlyReadsFiles() => MailProjects.SelectMany(p => Violations(p, NotInMail)).Should().BeEmpty();
+
+    [Theory]
+    [InlineData("new HttpClient()")]
+    [InlineData("Dns.GetHostEntry(name)")]
+    [InlineData("Process.Start(link)")]
+    [InlineData("File.WriteAllText(path, text)")]
+    [InlineData("File.Delete(path)")]
+    [InlineData("new FileStream(path, FileMode.Create)")]
+    [InlineData("[DllImport(\"x\")]")]
+    public void TheMailRulesCatch(string code) => NotInMail.Any(rule => Regex.IsMatch(code, rule.Pattern)).Should().BeTrue();
 
     [Fact]
     public void FrontEndsCannotSeeInsideTheSharedProjects()

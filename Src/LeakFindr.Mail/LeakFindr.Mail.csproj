@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Reads saved mail. No packages, no other project (the bank app's keys and data are out of reach), no network, and
+    files are only ever opened for reading (ArchitectureTests).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeakFindr.Mail.Tests" />
+  </ItemGroup>
+</Project>

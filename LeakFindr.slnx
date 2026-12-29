@@ -4,11 +4,14 @@
     <Project Path="Src/LeakFindr.Platform/LeakFindr.Platform.csproj" />
     <Project Path="Src/LeakFindr.App/LeakFindr.App.csproj" />
     <Project Path="Src/LeakFindr.Cli/LeakFindr.Cli.csproj" />
+    <Project Path="Src/LeakFindr.Mail/LeakFindr.Mail.csproj" />
+    <Project Path="Src/LeakFindr.Mail.Cli/LeakFindr.Mail.Cli.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/LeakFindr.Core.Tests/LeakFindr.Core.Tests.csproj" />
     <Project Path="Tests/LeakFindr.Platform.Tests/LeakFindr.Platform.Tests.csproj" />
     <Project Path="Tests/LeakFindr.App.Tests/LeakFindr.App.Tests.csproj" />
     <Project Path="Tests/LeakFindr.Cli.Tests/LeakFindr.Cli.Tests.csproj" />
+    <Project Path="Tests/LeakFindr.Mail.Tests/LeakFindr.Mail.Tests.csproj" />
   </Folder>
 </Solution>

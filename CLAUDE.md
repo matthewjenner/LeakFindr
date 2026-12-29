@@ -75,8 +75,13 @@ Rules:
 - The program does the finding; Matt does the canceling, unsubscribing and moving.
 - Limit to state plainly: none of this protects against malware running as the same Windows user.
 
-Steps, each shown to Matt: guard change (done), `.msg` reader (Matt tries it on real mail and says only whether it worked),
-detection, window and launcher, then an attempt to run it in a Windows AppContainer without network access.
+Steps, each shown to Matt: guard change (done), `.msg` reader (built; Matt tries it on real mail and says only whether it
+worked), detection, window and launcher, then an attempt to run it in a Windows AppContainer without network access.
+
+- `leakfindr-mail-cli <folder>` prints counts that are safe to share; `--show` lists the mail, for Matt only.
+- `MailFolder` refuses to read in a Claude Code session, as live mode does. Tests use `MadeUpMessage`, written by Windows'
+  own code for the format, so the reader is not tested against our own idea of it.
+- `CompoundFile` checks every number in a file before using it. Keep it so: the files come from strangers.
 
 Still open: `CardStatement` was written from memory of Apple's CSV format and has not met a real export. Ask Matt for
 the header line only, never a row.
@@ -117,6 +122,8 @@ Src/LeakFindr.Platform   everything that touches the outside: Plaid's HTTP API, 
                          opening the browser, import, export
 Src/LeakFindr.App        Avalonia, thin   -> LeakFindr.exe
 Src/LeakFindr.Cli        Spectre, thin    -> leakfindr-cli.exe
+Src/LeakFindr.Mail       the mail program's logic: no packages, no network, no reference to the bank app
+Src/LeakFindr.Mail.Cli   tries the mail reader on a folder -> leakfindr-mail-cli.exe
 Tests/<project>.Tests    one test project per Src project
 scripts/                 bash only, also on Windows
 ```
