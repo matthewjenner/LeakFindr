@@ -23,7 +23,17 @@ public sealed record SubscriptionFound(
     bool NextIsGuess,
     DateOnly? LastMail,
     bool Canceled,
-    Doubt Doubt);
+    Doubt Doubt)
+{
+    /// <summary>Counted as one charge a year when the rhythm is not known.</summary>
+    public decimal CostPerYear => (Price?.Amount ?? 0) * Rhythm switch
+    {
+        Rhythm.Weekly => 52,
+        Rhythm.Monthly => 12,
+        Rhythm.Quarterly => 4,
+        _ => 1,
+    };
+}
 
 /// <param name="PerMonth">Messages a month, over at least one month.</param>
 /// <param name="HasAccount">The same sender also writes about an account, orders or bills.</param>
@@ -72,7 +82,7 @@ public sealed record Findings(
             [
                 .. senders.Select(s => SubscriptionOf(s, today)).OfType<SubscriptionFound>()
                     .OrderBy(s => s.Canceled).ThenBy(s => s.Doubt != Doubt.None).ThenBy(s => s.Reason != SubscriptionReason.TrialEnds)
-                    .ThenByDescending(CostPerYear).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+                    .ThenByDescending(s => s.CostPerYear).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
             ],
             [.. senders.Select(s => JunkOf(s, today)).OfType<JunkFound>().OrderByDescending(j => j.PerMonth).ThenBy(j => j.Name, StringComparer.OrdinalIgnoreCase)],
             InOrder(moved: false),
@@ -141,14 +151,6 @@ public sealed record Findings(
         Rhythm.Quarterly => date.AddMonths(3),
         Rhythm.Yearly => date.AddYears(1),
         _ => null,
-    };
-
-    private static decimal CostPerYear(SubscriptionFound found) => (found.Price?.Amount ?? 0) * found.Rhythm switch
-    {
-        Rhythm.Weekly => 52,
-        Rhythm.Monthly => 12,
-        Rhythm.Quarterly => 4,
-        _ => 1,
     };
 
     private static JunkFound? JunkOf(Read[] all, DateOnly today)

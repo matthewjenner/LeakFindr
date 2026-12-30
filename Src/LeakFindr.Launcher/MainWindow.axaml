@@ -14,7 +14,10 @@
             <Button x:Name="MailButton" Grid.Column="2" Classes="accent" Content="Mail" Command="{Binding OpenMailCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
         </Grid>
-        <TextBlock x:Name="StatusText" Classes="quiet" Text="{Binding Status}" />
+        <DockPanel>
+            <Arc x:Name="Spinner" Classes="spinner" Margin="0,0,10,0" IsVisible="{Binding IsStarting}" />
+            <TextBlock x:Name="StatusText" Classes="quiet" Text="{Binding Status}" VerticalAlignment="Center" />
+        </DockPanel>
         <Border Classes="card" IsEnabled="{Binding IsFree}" IsVisible="{Binding HasMailboxes}">
             <StackPanel Spacing="8">
                 <TextBlock Classes="heading" Text="Your Outlook mailboxes" />

@@ -19,12 +19,14 @@ public sealed class LauncherTests
         Task bank = launcher.OpenBankCommand.ExecuteAsync(null);
         launcher.IsFree.Should().BeFalse();
         await launcher.OpenMailCommand.ExecuteAsync(null);
+        Until(() => launcher.Status == "Close the bank app to choose again.");
         fakes.Started.Should().Equal(LaunchedProgram.Bank);
 
         fakes.End();
         await bank;
         launcher.IsFree.Should().BeTrue();
         Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
+        Until(() => launcher.Status == "Close the mail program to choose again.");
         fakes.Started.Should().Equal(LaunchedProgram.Bank, LaunchedProgram.Mail);
         fakes.End();
         await mail;
@@ -43,13 +45,36 @@ public sealed class LauncherTests
     [Fact]
     public async Task AProgramThatDoesNotStartIsExplained()
     {
-        var fakes = new Fakes { Folder = "Z:/saved" };
+        var fakes = new Fakes { Folder = "Z:/saved", FailsToStart = "Windows could not start it." };
         LauncherViewModel launcher = fakes.Launcher();
-        Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
-        fakes.Fail("Windows could not start it.");
-        await mail;
-        (launcher.Status, launcher.IsFree).Should().Be(("Windows could not start it.", true));
+        await launcher.OpenMailCommand.ExecuteAsync(null);
+        (launcher.Status, launcher.IsFree, launcher.IsStarting).Should().Be(("Windows could not start it.", true, false));
     }
+
+    /// <summary>Windows can take a moment over both. The window must not wait for it, and Mail must wait for the tick.</summary>
+    [Fact]
+    public async Task SlowWorkIsDoneAwayFromTheWindowAndInOrder()
+    {
+        using var windows = new ManualResetEventSlim();
+        var fakes = new Fakes { Mailboxes = [new Mailbox("Z:/one.pst", false), new Mailbox("Z:/two.pst", false)], WaitsFor = windows };
+        LauncherViewModel launcher = fakes.Launcher();
+        launcher.Mailboxes[0].IsChosen = true;
+        launcher.Mailboxes[1].IsChosen = true;
+        Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
+        (launcher.IsStarting, launcher.IsFree).Should().Be((true, false));
+        fakes.Started.Should().BeEmpty();
+
+        windows.Set();
+        Until(() => !launcher.IsStarting);
+        fakes.Chosen.Should().Equal("Z:/one.pst", "Z:/two.pst");
+        fakes.Started.Should().Equal(LaunchedProgram.Mail);
+        launcher.IsFree.Should().BeFalse();
+        fakes.End();
+        await mail;
+    }
+
+    private static void Until(Func<bool> done) =>
+        SpinWait.SpinUntil(done, TimeSpan.FromSeconds(10)).Should().BeTrue("it should not take this long");
 
     [Fact]
     public async Task TheFirstTimeMailAsksForTheFolder()
@@ -62,6 +87,7 @@ public sealed class LauncherTests
 
         fakes.Picks = "Z:/saved";
         Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
+        Until(() => fakes.Started.Count > 0 && !launcher.IsStarting);
         fakes.Started.Should().Equal(LaunchedProgram.Mail);
         launcher.FolderText.Should().Be("Z:/saved");
         fakes.End();
@@ -87,8 +113,9 @@ public sealed class LauncherTests
         launcher.Mailboxes.Select(m => m.Name).Should().Equal("one", "two");
         fakes.Chosen.Should().BeNull("nothing was ticked yet");
         launcher.Mailboxes[1].IsChosen = true;
-        fakes.Chosen.Should().Equal("Z:/two.pst");
         Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
+        Until(() => !launcher.IsStarting);
+        fakes.Chosen.Should().Equal("Z:/two.pst");
         fakes.Started.Should().Equal(LaunchedProgram.Mail);
         fakes.End();
         await mail;
@@ -96,7 +123,7 @@ public sealed class LauncherTests
 
         fakes.Refuses = "Windows said no.";
         launcher.Mailboxes[0].IsChosen = true;
-        launcher.Status.Should().Be("Windows said no.");
+        Until(() => launcher.Status == "Windows said no.");
     }
 
     [Fact]
@@ -153,8 +180,20 @@ public sealed class LauncherTests
             using WriteableBitmap frame = window.CaptureRenderedFrame()!;
             frame.Save(Path.Combine(folder, "launcher.png"), PngBitmapEncoderOptions.Default);
         }
+        Control spinner = window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "Spinner");
+        spinner.IsVisible.Should().BeFalse();
+        using var windows = new ManualResetEventSlim();
+        fakes.WaitsFor = windows;
         launcher.OpenBankCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
+        buttons.Should().OnlyContain(b => !b.IsEffectivelyEnabled);
+        spinner.IsVisible.Should().BeTrue();
+        windows.Set();
+        Until(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            return !spinner.IsVisible;
+        });
         buttons.Should().OnlyContain(b => !b.IsEffectivelyEnabled);
         fakes.End();
         window.Close();
@@ -192,8 +231,16 @@ internal sealed class Fakes : IPrograms, IMailAccess, IFolderPicker
 
     public LauncherViewModel Launcher() => new(this, this, this);
 
-    public Task RunAsync(LaunchedProgram program)
+    public string? FailsToStart { get; set; }
+
+    /// <summary>Holds up whatever Windows would do.</summary>
+    public ManualResetEventSlim? WaitsFor { get; set; }
+
+    public Task Start(LaunchedProgram program)
     {
+        WaitsFor?.Wait(TimeSpan.FromSeconds(10));
+        if (FailsToStart is not null)
+            throw new MailFileException(FailsToStart);
         Started.Add(program);
         _running = new TaskCompletionSource();
         return _running.Task;
@@ -203,9 +250,13 @@ internal sealed class Fakes : IPrograms, IMailAccess, IFolderPicker
 
     public IReadOnlyList<string>? Chosen { get; private set; }
 
-    public void Choose(IReadOnlyList<string> paths) => Chosen = Refuses is null ? paths : throw new MailFileException(Refuses);
+    public void Choose(IReadOnlyList<string> paths)
+    {
+        WaitsFor?.Wait(TimeSpan.FromSeconds(10));
+        Chosen = Refuses is null ? paths : throw new MailFileException(Refuses);
+    }
 
-    public void Use(string folder) =>Folder = Refuses is null ? folder : throw new MailFileException(Refuses);
+    public void Use(string folder) => Folder = Refuses is null ? folder : throw new MailFileException(Refuses);
 
     public Task<string?> PickAsync()
     {
@@ -214,6 +265,4 @@ internal sealed class Fakes : IPrograms, IMailAccess, IFolderPicker
     }
 
     public void End() => _running.SetResult();
-
-    public void Fail(string problem) => _running.SetException(new MailFileException(problem));
 }

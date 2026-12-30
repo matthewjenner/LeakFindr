@@ -9,6 +9,7 @@ internal sealed record FoundRow(string Name, string From, string Facts, string A
 /// <summary>One account to move. The tick helps to keep one's place today: it is gone when the window closes.</summary>
 internal sealed partial class AccountRow(AccountFound account, Action ticked) : ObservableObject
 {
+    public AccountFound Account => account;
     public string Name => account.Name;
     public string From => account.From;
     public string Facts => FindingText.Describe(account);
@@ -21,7 +22,7 @@ internal sealed partial class AccountRow(AccountFound account, Action ticked) : 
 
 internal sealed record AccountGroup(string Title, IReadOnlyList<AccountRow> Accounts);
 
-/// <summary>The whole window. Only the old address is remembered.</summary>
+/// <summary>The whole window. Only the old address and how the lists are sorted are remembered.</summary>
 /// <param name="sandboxed">Without the sandbox nothing is read or saved, and nothing can be used.</param>
 /// <param name="places">The mailbox files, or the one folder, that the launcher lets this program read.</param>
 internal sealed partial class MailViewModel(
@@ -33,6 +34,15 @@ internal sealed partial class MailViewModel(
 {
     private MailSettings _saved = new();
     private CancellationTokenSource? _stop;
+    private Findings _found = new([], [], [], []);
+    // Kept when the list is sorted anew, and the ticks with them.
+    private Dictionary<AccountFound, AccountRow> _accountRows = [];
+
+    public SortChoice SubscriptionSort => field ??= new("Subscriptions", [.. Orders.Subscriptions.Select(o => o.Name)], SortAndRemember);
+
+    public SortChoice JunkSort => field ??= new("Junk", [.. Orders.Junk.Select(o => o.Name)], SortAndRemember);
+
+    public SortChoice AccountSort => field ??= new("Accounts", [.. Orders.Accounts.Select(o => o.Name)], SortAndRemember);
 
     [ObservableProperty]
     public partial int Page { get; set; }
@@ -93,6 +103,8 @@ internal sealed partial class MailViewModel(
             return;
         }
         OldAddress = _saved.OldAddress ?? "";
+        foreach (SortChoice choice in new[] { SubscriptionSort, JunkSort, AccountSort })
+            choice.Restore(_saved.Sorting?.GetValueOrDefault(choice.List));
         await ReadAsync();
     }
 
@@ -185,16 +197,37 @@ internal sealed partial class MailViewModel(
             Status += $", {content.Unreadable} could not be read";
         if (content.LeftOut > 0)
             Status += $", {content.LeftOut} deleted, junk, sent or draft left out";
+        _found = found;
+        _accountRows = found.Accounts.Distinct().ToDictionary(a => a, a => new AccountRow(a, CountDone));
+        Moved = found.Moved;
+        Sort();
+        CountDone();
+    }
+
+    private void Sort()
+    {
         Subscriptions =
-            [.. found.Subscriptions.Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None))];
-        Junk = [.. found.Junk.Select(j => new FoundRow(j.Name, j.From, FindingText.Describe(j), FindingText.Advice(j), j.Doubt != Doubt.None))];
+        [
+            .. Orders.Subscriptions[SubscriptionSort.Index].Sort(_found.Subscriptions)
+                .Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None)),
+        ];
+        Junk =
+        [
+            .. Orders.Junk[JunkSort.Index].Sort(_found.Junk)
+                .Select(j => new FoundRow(j.Name, j.From, FindingText.Describe(j), FindingText.Advice(j), j.Doubt != Doubt.None)),
+        ];
         Accounts =
         [
-            .. found.Accounts.GroupBy(a => a.Priority)
-                .Select(g => new AccountGroup(FindingText.Describe(g.Key), [.. g.Select(a => new AccountRow(a, CountDone))])),
+            .. _accountRows.Values.GroupBy(r => r.Account.Priority).OrderBy(g => g.Key)
+                .Select(g => new AccountGroup(
+                    FindingText.Describe(g.Key), [.. Orders.Accounts[AccountSort.Index].Sort(g.Select(r => r.Account)).Select(a => _accountRows[a])])),
         ];
-        Moved = found.Moved;
-        CountDone();
+    }
+
+    private void SortAndRemember()
+    {
+        Sort();
+        Save(_saved with { Sorting = new[] { SubscriptionSort, JunkSort, AccountSort }.ToDictionary(c => c.List, c => c.Chosen!) });
     }
 
     private void CountDone()

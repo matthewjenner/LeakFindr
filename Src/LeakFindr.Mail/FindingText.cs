@@ -9,6 +9,8 @@ public static class FindingText
     {
         string price = found.Price is null ? "price not clear" : found.Price.ToString();
         string rhythm = found.Rhythm == Rhythm.Unknown ? "" : " " + found.Rhythm.ToString().ToLowerInvariant();
+        if (found is { Price: not null, Rhythm: Rhythm.Weekly or Rhythm.Monthly or Rhythm.Quarterly })
+            rhythm += $" ({found.Price with { Amount = found.CostPerYear }} a year)";
         string next = found.Next is null ? "" : (found.NextIsGuess ? ", next about " : ", next ") + Day(found.Next);
         return price + rhythm + next + ", last mail " + Day(found.LastMail);
     }

@@ -8,6 +8,10 @@
         Width="1080" Height="800" MinWidth="800" MinHeight="520"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
+        <!-- Makes only the rows in view: thousands at once would freeze the window. -->
+        <ItemsPanelTemplate x:Key="LongList">
+            <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
         <!-- Everything from the mail is plain text: no link, picture or formatting. -->
         <DataTemplate x:Key="FoundRow" x:DataType="vm:FoundRow">
             <Border Classes="card" Classes.warn="{Binding IsSuspicious}" Padding="20,14" Margin="0,0,0,10">
@@ -19,12 +23,19 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="SortBox" x:DataType="vm:SortChoice">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="muted" Text="Sort by" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Names}" SelectedItem="{Binding Chosen}" MinWidth="250" AutomationProperties.Name="Sort by" />
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="info" Padding="20,8">
             <DockPanel>
                 <Button x:Name="ReadAgainButton" DockPanel.Dock="Right" Content="Read again" Command="{Binding ReadAgainCommand}" IsEnabled="{Binding IsFree}" />
+                <Arc x:Name="Spinner" Classes="spinner" Margin="0,0,12,0" IsVisible="{Binding IsReading}" />
                 <TextBlock x:Name="StatusText" Text="{Binding Status}" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
@@ -63,9 +74,10 @@
                 <ScrollViewer>
                     <StackPanel Classes="page">
                         <TextBlock Classes="title" Text="Subscriptions" />
-                        <TextBlock Classes="quiet" Text="Trials that are ending first, then what costs the most in a year. To cancel, go to the company's own site: never through a link in a message." />
+                        <TextBlock Classes="quiet" Text="Suggested: trials that are ending first, then what costs the most in a year. To cancel, go to the company's own site: never through a link in a message." />
+                        <ContentControl x:Name="SubscriptionSort" Content="{Binding SubscriptionSort}" ContentTemplate="{StaticResource SortBox}" />
                         <TextBlock Text="None found in these messages." IsVisible="{Binding !Subscriptions.Count}" />
-                        <ItemsControl ItemsSource="{Binding Subscriptions}" ItemTemplate="{StaticResource FoundRow}" />
+                        <ItemsControl ItemsSource="{Binding Subscriptions}" ItemTemplate="{StaticResource FoundRow}" ItemsPanel="{StaticResource LongList}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -74,9 +86,10 @@
                 <ScrollViewer>
                     <StackPanel Classes="page">
                         <TextBlock Classes="title" Text="Junk" />
-                        <TextBlock Classes="quiet" Text="Who sends the most comes first. Unsubscribe or block in Outlook." />
+                        <TextBlock Classes="quiet" Text="Unsubscribe or block in Outlook." />
+                        <ContentControl x:Name="JunkSort" Content="{Binding JunkSort}" ContentTemplate="{StaticResource SortBox}" />
                         <TextBlock Text="None found in these messages." IsVisible="{Binding !Junk.Count}" />
-                        <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource FoundRow}" />
+                        <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource FoundRow}" ItemsPanel="{StaticResource LongList}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -86,14 +99,15 @@
                     <StackPanel Classes="page">
                         <TextBlock Classes="title" Text="Accounts to move" />
                         <TextBlock x:Name="ProgressText" Classes="heading" Text="{Binding Progress}" TextWrapping="Wrap" />
-                        <TextBlock Classes="quiet" Text="Ticks last until you close this window. An account that has written to your new address moves to the list at the end by itself." />
+                        <TextBlock Classes="quiet" Text="Ticks last until you close this window. An account that has written to your new address moves to the list at the end by itself. What to move first stays on top, however you sort." />
+                        <ContentControl x:Name="AccountSort" Content="{Binding AccountSort}" ContentTemplate="{StaticResource SortBox}" />
                         <ItemsControl ItemsSource="{Binding Accounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AccountGroup">
                                     <Border Classes="card" Margin="0,0,0,14">
                                         <StackPanel Spacing="8">
                                             <TextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
-                                            <ItemsControl ItemsSource="{Binding Accounts}">
+                                            <ItemsControl ItemsSource="{Binding Accounts}" ItemsPanel="{StaticResource LongList}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:AccountRow">
                                                         <CheckBox Classes="account" IsChecked="{Binding Done}" Margin="0,4">
@@ -115,7 +129,7 @@
                         <Border x:Name="MovedPanel" Classes="card ready" IsVisible="{Binding !!Moved.Count}">
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="heading" Text="Seem to be moved already" />
-                                <ItemsControl ItemsSource="{Binding Moved}">
+                                <ItemsControl ItemsSource="{Binding Moved}" ItemsPanel="{StaticResource LongList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="m:AccountFound">
                                             <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding From}" TextTrimming="CharacterEllipsis" Margin="0,3" />
@@ -132,7 +146,7 @@
                 <ScrollViewer>
                     <StackPanel Classes="page" MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock Classes="title" Text="Settings" />
-                        <TextBlock Classes="quiet" Text="Which mail to read and the address are remembered on this PC. Nothing from your mail is ever stored." />
+                        <TextBlock Classes="quiet" Text="Which mail to read, the address and how you sort are remembered on this PC. Nothing from your mail is ever stored." />
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="Mail that is read" />

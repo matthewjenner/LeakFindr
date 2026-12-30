@@ -104,6 +104,28 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <!-- Turns while something is going on. Shown with IsVisible. -->
+    <Style Selector="Arc.spinner">
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="StartAngle" Value="0" />
+        <Setter Property="SweepAngle" Value="270" />
+        <Setter Property="Stroke" Value="{StaticResource AccentText}" />
+        <Setter Property="StrokeThickness" Value="2.5" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Animations>
+            <Animation Duration="0:0:1" IterationCount="INFINITE">
+                <KeyFrame Cue="0%">
+                    <Setter Property="RotateTransform.Angle" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="RotateTransform.Angle" Value="360" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+
     <!-- Pages, listed at the side -->
     <Style Selector="TabItem">
         <Setter Property="Foreground" Value="#C9C7C2" />

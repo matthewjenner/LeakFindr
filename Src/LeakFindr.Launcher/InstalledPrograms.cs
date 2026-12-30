@@ -15,9 +15,10 @@ internal interface IPrograms
     /// <summary>Either program is running, whoever started it.</summary>
     bool AnyIsOpen { get; }
 
-    /// <summary>Starts a program and waits until it has ended.</summary>
+    /// <summary>Starts a program. This can take a moment, so not on the window's thread.</summary>
+    /// <returns>Completes when the program has ended.</returns>
     /// <exception cref="MailFileException">It could not be started, and why.</exception>
-    Task RunAsync(LaunchedProgram program);
+    Task Start(LaunchedProgram program);
 }
 
 /// <summary>The two programs, each in its own folder next to this one. The mail program only ever starts in its sandbox.</summary>
@@ -25,10 +26,15 @@ internal sealed class InstalledPrograms(MailAccess mail) : IPrograms
 {
     public bool AnyIsOpen => Enum.GetValues<LaunchedProgram>().Any(p => IsOpen(NameOf(p)));
 
-    public async Task RunAsync(LaunchedProgram program)
+    public Task Start(LaunchedProgram program)
     {
-        using Process started = program == LaunchedProgram.Mail ? mail.Start(PathOf(program)) : StartBank();
-        await started.WaitForExitAsync();
+        return EndOf(program == LaunchedProgram.Mail ? mail.Start(PathOf(program)) : StartBank());
+
+        static async Task EndOf(Process started)
+        {
+            using (started)
+                await started.WaitForExitAsync();
+        }
     }
 
     internal static string PathOf(LaunchedProgram program) =>

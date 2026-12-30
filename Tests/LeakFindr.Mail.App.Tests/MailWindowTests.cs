@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Path = System.IO.Path;
 
 namespace LeakFindr.Mail.App.Tests;
 
@@ -54,6 +56,89 @@ public sealed class MailWindowTests
         ui.Reopen();
         ui.Click("AccountsTab");
         ui.Shown.Should().Contain("2 to move.");
+    });
+
+    [Fact]
+    public Task SortingIsRememberedAndKeepsTheTicks() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(Old);
+        ui.Read = _ => new MailFolderContent(
+        [
+            MailHarness.Mail("Zebra Films", "x@zebra.invalid", "Your plan renews soon", "Your monthly plan renews on January 12 for $5.00."),
+            MailHarness.Mail("Acme Films", "x@acmefilms.invalid", "Your plan renews soon", "Your monthly plan renews on January 20 for $15.49."),
+        ], 0);
+        ui.Click("ReadAgainButton");
+        First("Acme", "Zebra");
+        ui.SortBy("Price, lowest first");
+        First("Zebra", "Acme");
+
+        ui.Click("AccountsTab");
+        First("Zebra", "Acme");
+        ui.Click(ui.All<CheckBox>().First());
+        ui.SortBy("Name");
+        First("Acme", "Zebra");
+        ui.All<CheckBox>().Select(c => c.IsChecked).Should().Equal(false, true);
+        ui.Shown.Should().Contain("1 of 2 ticked.");
+
+        ui.Reopen();
+        ui.All<ComboBox>().Single().SelectedItem.Should().Be("Price, lowest first");
+        First("Zebra", "Acme");
+        ui.Click("JunkTab");
+        ui.All<ComboBox>().Single().SelectedItem.Should().Be("Most a month");
+        ui.SettingsText.Should().Contain(Old, "sorting must not forget it");
+
+        void First(string first, string second) =>
+            ui.Shown.IndexOf(first + " Films", StringComparison.Ordinal).Should().BeInRange(0, ui.Shown.IndexOf(second + " Films", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task TheSpinnerTurnsWhileItReads() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness();
+        ui.All<Arc>().Should().BeEmpty();
+        using var disk = new ManualResetEventSlim();
+        ui.Read = _ =>
+        {
+            disk.Wait(TimeSpan.FromSeconds(10));
+            return new MailFolderContent([], 0);
+        };
+        ui.WhileReading(() =>
+        {
+            ui.All<Arc>().Should().ContainSingle();
+            ui.Shown.Should().Contain("Reading your messages.");
+            if (Environment.GetEnvironmentVariable("LEAKFINDR_SHOTS") is { Length: > 0 } folder)
+                ui.Save(Path.Combine(folder, "mail-reading.png"));
+            disk.Set();
+        });
+        ui.All<Arc>().Should().BeEmpty();
+    });
+
+    /// <summary>Drawing thousands of rows at once would freeze the window.</summary>
+    [Theory]
+    [InlineData("Subscriptions")]
+    [InlineData("Junk")]
+    [InlineData("Accounts")]
+    public Task OnlyTheRowsInViewAreMade(string page) => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(Old);
+        ui.Read = _ => new MailFolderContent(
+        [
+            .. Enumerable.Range(1000, 3000).Select(i =>
+                page == "Junk"
+                    ? MailHarness.Mail($"Shop {i}", $"x@shop{i}.invalid", "Everything must go", "Unsubscribe") with { IsBulk = true, CanUnsubscribe = true }
+                    : MailHarness.Mail($"Shop {i}", $"x@shop{i}.invalid", "Your plan renews soon", "Your monthly plan renews on January 12 for $5.00.")),
+        ], 0);
+        ui.Click(page + "Tab");
+        ui.Click("ReadAgainButton");
+        long started = Stopwatch.GetTimestamp();
+        ui.SortBy("Name");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{page}: sorted and drawn in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
+        ui.Shown.Should().Contain("Shop 1000");
+        ui.All<TextBlock>().Count().Should().BeLessThan(300);
+
+        ui.ScrollToEnd();
+        ui.Shown.Should().Contain("Shop 3999");
+        ui.All<TextBlock>().Count().Should().BeLessThan(300);
     });
 
     [Fact]
@@ -202,6 +287,32 @@ internal sealed class MailHarness : IDisposable
         Settle();
     }
 
+    public void SortBy(string name)
+    {
+        All<ComboBox>().Single().SelectedItem = name;
+        Settle();
+    }
+
+    /// <summary>Reads again. The action runs in the meantime, and has to let the reading end.</summary>
+    public void WhileReading(Action action)
+    {
+        _model.ReadAgainCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        action();
+        Settle();
+    }
+
+    /// <summary>More than once: how long a list is gets clear only while its rows are made.</summary>
+    public void ScrollToEnd()
+    {
+        ScrollViewer page = All<ScrollViewer>().MaxBy(s => s.Extent.Height)!;
+        for (int i = 0; i < 5; i++)
+        {
+            page.ScrollToEnd();
+            Settle();
+        }
+    }
+
     public void Type(string box, string text)
     {
         Click(box);
@@ -259,7 +370,7 @@ internal sealed class MailHarness : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static MailMessage Mail(string name, string from, string subject, string text) =>
+    public static MailMessage Mail(string name, string from, string subject, string text) =>
         new(name, from, ["old.me@example.org"], new DateTimeOffset(new DateTime(2026, 12, 20, 12, 0, 0)), subject, text,
             HasHeaders: true, CanUnsubscribe: false, IsBulk: false, SenderCheck.Passed);
 }

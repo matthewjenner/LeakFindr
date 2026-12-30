@@ -36,6 +36,7 @@ internal sealed partial class LauncherViewModel : ObservableObject
     private readonly IPrograms _programs;
     private readonly IMailAccess _mail;
     private readonly IFolderPicker _picker;
+    private Task _changing = Task.CompletedTask;
 
     public LauncherViewModel(IPrograms programs, IMailAccess mail, IFolderPicker picker)
     {
@@ -64,6 +65,9 @@ internal sealed partial class LauncherViewModel : ObservableObject
     public bool IsFree => !IsRunning;
 
     [ObservableProperty]
+    public partial bool IsStarting { get; private set; }
+
+    [ObservableProperty]
     public partial string Status { get; private set; } = Choose;
 
     [ObservableProperty]
@@ -87,24 +91,33 @@ internal sealed partial class LauncherViewModel : ObservableObject
 
     private void ChooseMailboxes()
     {
-        try
-        {
-            _mail.Choose([.. Mailboxes.Where(m => m.IsChosen).Select(m => m.Path)]);
-            Status = Choose;
-        }
-        catch (MailFileException error)
-        {
-            Status = error.Message;
-        }
+        string[] chosen = [.. Mailboxes.Where(m => m.IsChosen).Select(m => m.Path)];
+        _ = ChangeAsync(() => _mail.Choose(chosen));
     }
 
     private async Task<bool> PickAsync()
     {
         if (await _picker.PickAsync() is not { } folder)
             return false;
+        bool changed = await ChangeAsync(() => _mail.Use(folder));
+        ShowFolder();
+        return changed;
+    }
+
+    /// <summary>Changes what Mail may read, away from the window's thread: Windows can take a moment. One at a time, in order.</summary>
+    private Task<bool> ChangeAsync(Action change)
+    {
+        Task<bool> changed = AfterAsync(_changing, change);
+        _changing = changed;
+        return changed;
+    }
+
+    private async Task<bool> AfterAsync(Task before, Action change)
+    {
+        await before;
         try
         {
-            _mail.Use(folder);
+            await Task.Run(change);
             Status = Choose;
             return true;
         }
@@ -112,10 +125,6 @@ internal sealed partial class LauncherViewModel : ObservableObject
         {
             Status = error.Message;
             return false;
-        }
-        finally
-        {
-            ShowFolder();
         }
     }
 
@@ -135,17 +144,22 @@ internal sealed partial class LauncherViewModel : ObservableObject
     {
         if (IsRunning)
             return;
-        // It may have been started some other way, or by a launcher that was closed since.
-        if (_programs.AnyIsOpen)
-        {
-            Status = "One of them is still open. Close it first.";
-            return;
-        }
-        IsRunning = true;
-        Status = $"Close {name} to choose again.";
+        IsRunning = IsStarting = true;
         try
         {
-            await _programs.RunAsync(program);
+            // A box ticked just now counts.
+            await _changing;
+            Status = $"Opening {name}.";
+            // It may have been started some other way, or by a launcher that was closed since.
+            Task? ended = await Task.Run(() => Task.FromResult(_programs.AnyIsOpen ? null : _programs.Start(program)));
+            IsStarting = false;
+            if (ended is null)
+            {
+                Status = "One of them is still open. Close it first.";
+                return;
+            }
+            Status = $"Close {name} to choose again.";
+            await ended;
             Status = Choose;
         }
         catch (MailFileException error)
@@ -154,7 +168,7 @@ internal sealed partial class LauncherViewModel : ObservableObject
         }
         finally
         {
-            IsRunning = false;
+            IsRunning = IsStarting = false;
         }
     }
 }

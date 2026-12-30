@@ -68,8 +68,8 @@ they are, with Outlook closed, or a folder with messages saved from it (`.msg`).
 Rules:
 
 - It has no sign-in, no network code and no provider's code. Settings are stored, since Matt does not want to type them
-  every time (`MailSettingsStore`; the guard covers both places): the old address by the mail program, in
-  `%APPDATA%/LeakFindrMail`, and what to read by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
+  every time (`MailSettingsStore`; the guard covers both places): the old address and how the lists are sorted by the mail
+  program, in `%APPDATA%/LeakFindrMail`, and what to read by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
   stored: results are gone when it closes.
 - The mail window runs only in a Windows AppContainer without capabilities, which the launcher starts (`MailSandbox`): no
   network, and no files but the chosen mail (reading) and its own settings. Outside one it refuses to work. Never add
@@ -99,6 +99,9 @@ How it is built:
 - `Src/Shared` holds the look (Darkroom) and the icon, compiled into each program by `LeakFindrDarkroom` in its project file.
 - `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
   subject, since advertising is full of "renews" and "your account".
+- Both windows stay responsive: lists make only the rows in view (`LongList`), and the launcher does Windows' work (access,
+  starting) away from its window's thread, one thing at a time. A `spinner` shows while something takes a moment.
+- `Orders` has the ways to sort each list. Accounts are sorted within their priority only.
 - `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.
 - `MailFolder` refuses to read in a Claude Code session, as live mode does. Tests use `MadeUpMessage`, written by Windows'
   own code for the format, so the reader is not tested against our own idea of it.
