@@ -92,6 +92,38 @@ public sealed class MailWindowTests
     });
 
     [Fact]
+    public Task JunkIsTickedAndNothingOfItIsStored() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(Old);
+        ui.Read = _ => new MailFolderContent(
+        [
+            Deals("Loud Deals", UnsubscribeBy.OneClick),
+            Deals("More Deals", UnsubscribeBy.Page),
+            Deals("Old Deals", UnsubscribeBy.None),
+            Deals("Forged Deals", UnsubscribeBy.Page) with { SenderCheck = SenderCheck.Failed },
+        ], 0);
+        ui.Click("JunkTab");
+        ui.Click("ReadAgainButton");
+        ui.Shown.Should().Contain("One click: 1. Web page: 1.").And.Contain("None ticked.");
+        ui.SortBy("Can unsubscribe first");
+        ui.All<CheckBox>().Should().HaveCount(2, "the others cannot be helped with, or must not get an answer");
+        ui.Click(ui.All<CheckBox>().First());
+        ui.Shown.Should().Contain("1 ticked, 1 of them with one click.");
+        if (Environment.GetEnvironmentVariable("LEAKFINDR_SHOTS") is { Length: > 0 } folder)
+            ui.Save(Path.Combine(folder, "mail-junk-ticked.png"));
+        ui.SortBy("Last mail, oldest first");
+        ui.All<CheckBox>().Count(c => c.IsChecked == true).Should().Be(1);
+        ui.SettingsText.Should().NotContain("Deals").And.NotContain("invalid");
+        ui.Reopen();
+        ui.Click("JunkTab");
+        ui.Shown.Should().Contain("None ticked.");
+
+        static MailMessage Deals(string name, UnsubscribeBy by) =>
+            MailHarness.Mail(name, $"x@{name.Replace(" ", "").ToLowerInvariant()}.invalid", "Everything must go", "Unsubscribe")
+                with { IsBulk = true, CanUnsubscribe = true, UnsubscribeBy = by };
+    });
+
+    [Fact]
     public Task TheSpinnerTurnsWhileItReads() => TestApp.Run(() =>
     {
         using var ui = new MailHarness();

@@ -28,7 +28,7 @@ public static class Orders
     [
         new("Most a month", all => all),
         new("Most messages in all", all => all.OrderByDescending(j => j.Messages)),
-        new("Can unsubscribe first", all => all.OrderByDescending(j => j.CanUnsubscribe && j.Doubt == Doubt.None)),
+        new("Can unsubscribe first", all => all.OrderByDescending(j => j.CanUnsubscribe && j.Doubt == Doubt.None).ThenByDescending(j => j.UnsubscribeBy)),
         new(Newest, all => all.OrderByDescending(j => j.LastMail)),
         new(Oldest, all => all.OrderBy(j => j.LastMail is null).ThenBy(j => j.LastMail)),
         new(ByName, all => all.OrderBy(j => j.Name, StringComparer.OrdinalIgnoreCase)),

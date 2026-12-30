@@ -11,6 +11,22 @@ public enum SenderCheck
     Failed,
 }
 
+/// <summary>How a sender can be told to stop, as the headers say. The easier, the higher.</summary>
+public enum UnsubscribeBy
+{
+    /// <summary>The headers do not say. There can still be a link in the text.</summary>
+    None,
+
+    /// <summary>With a mail to an address made for it.</summary>
+    Mail,
+
+    /// <summary>On a web page.</summary>
+    Page,
+
+    /// <summary>With one web request and nothing to fill in (RFC 8058).</summary>
+    OneClick,
+}
+
 /// <summary>
 /// One saved message, reduced to plain text. No HTML, attachments, images or links that could be followed, and no
 /// invisible characters.
@@ -20,6 +36,7 @@ public enum SenderCheck
 /// <param name="CanUnsubscribe">The sender offers a way to unsubscribe.</param>
 /// <param name="IsBulk">Sent to a list rather than to one person.</param>
 /// <param name="Id">What the sender's mail program numbered it with; the same in every copy. Empty when unknown.</param>
+/// <param name="UnsubscribeBy">The way only. Where it leads is not kept.</param>
 public sealed record MailMessage(
     string SenderName,
     string SenderAddress,
@@ -31,4 +48,5 @@ public sealed record MailMessage(
     bool CanUnsubscribe,
     bool IsBulk,
     SenderCheck SenderCheck,
-    string Id = "");
+    string Id = "",
+    UnsubscribeBy UnsubscribeBy = UnsubscribeBy.None);

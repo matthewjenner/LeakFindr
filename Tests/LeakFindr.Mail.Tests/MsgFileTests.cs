@@ -19,7 +19,30 @@ public sealed class MsgFileTests
             HasHeaders: true,
             CanUnsubscribe: true,
             IsBulk: true,
-            SenderCheck.Passed));
+            SenderCheck.Passed,
+            UnsubscribeBy: UnsubscribeBy.Page));
+    }
+
+    [Theory]
+    [InlineData("<https://a.example.com/u>", UnsubscribeBy.OneClick)]
+    [InlineData("<mailto:u@example.com>,\r\n <https://a.example.com/\r\n\tu?id=1>", UnsubscribeBy.OneClick)]
+    [InlineData("<http://a.example.com/u>", UnsubscribeBy.Page)]
+    [InlineData("<mailto:u@example.com?subject=stop>", UnsubscribeBy.Mail)]
+    // Nothing but a website: no file, no number or name in the home network, nobody's password.
+    [InlineData("<file:///c:/x>, <https://127.0.0.1/u>, <https://[::1]/u>, <https://example/u>, <https://me@a.example.com/u>, <nonsense>", UnsubscribeBy.None)]
+    [InlineData("https://a.example.com/u", UnsubscribeBy.None)]
+    [InlineData("", UnsubscribeBy.None)]
+    public void TheWayToUnsubscribeIsRead(string header, UnsubscribeBy expected)
+    {
+        const string passed = "Authentication-Results: mx.example.com; dmarc=pass\r\n", post = "List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n";
+        header = "List-Unsubscribe: " + header + "\r\n";
+        By(passed + post + header).Should().Be(expected);
+
+        UnsubscribeBy otherwise = expected == UnsubscribeBy.OneClick ? UnsubscribeBy.Page : expected;
+        By(passed + header).Should().Be(otherwise, "the sender does not say that one click is enough");
+        By(post + header).Should().Be(otherwise, "nobody checked who the sender is");
+
+        static UnsubscribeBy By(string headers) => MsgFile.Read(new MadeUpMessage { Headers = headers }.Write()).UnsubscribeBy;
     }
 
     [Theory]

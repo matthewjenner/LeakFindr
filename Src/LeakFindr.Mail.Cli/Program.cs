@@ -149,6 +149,8 @@ internal static class MailCli
     private static void Count(Findings found, bool withAccounts, TextWriter output)
     {
         output.WriteLine($"Subscriptions found: {found.Subscriptions.Count}. Senders of junk: {found.Junk.Count}.");
+        if (found.Junk.Count > 0)
+            output.WriteLine("Unsubscribing from them. " + FindingText.Ways(found.Junk));
         if (withAccounts)
             output.WriteLine($"Accounts to move: {found.Accounts.Count}. Moved already: {found.Moved.Count}.");
     }

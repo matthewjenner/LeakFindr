@@ -102,6 +102,8 @@ How it is built:
 - Both windows stay responsive: lists make only the rows in view (`LongList`), and the launcher does Windows' work (access,
   starting) away from its window's thread, one thing at a time. A `spinner` shows while something takes a moment.
 - `Orders` has the ways to sort each list. Accounts are sorted within their priority only.
+- `UnsubscribeBy` says how a sender can be told to stop, from the standard headers. One click (RFC 8058) counts only when the
+  sender check passed. The address itself is not kept, ticks in Junk are in memory only, and nothing is sent.
 - `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.
 - `MailFolder` refuses to read in a Claude Code session, as live mode does. Tests use `MadeUpMessage`, written by Windows'
   own code for the format, so the reader is not tested against our own idea of it.

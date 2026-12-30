@@ -31,9 +31,28 @@ public static class FindingText
     {
         { Doubt: not Doubt.None } => Warning(found.Doubt),
         { CanUnsubscribe: false } => "Offers no way to unsubscribe: block it.",
-        { HasAccount: true } => "Unsubscribe. You also seem to have an account there, which stays.",
-        _ => "Unsubscribe.",
+        _ => found.UnsubscribeBy switch
+        {
+            UnsubscribeBy.OneClick => "Can be unsubscribed with one click.",
+            UnsubscribeBy.Page => "Unsubscribe on its web page.",
+            UnsubscribeBy.Mail => "Unsubscribe by sending it a mail.",
+            _ => "Unsubscribe with the link in its text.",
+        } + (found.HasAccount ? " You also seem to have an account there, which stays." : ""),
     };
+
+    /// <summary>How many senders can be unsubscribed from, and how. Safe to share.</summary>
+    public static string Ways(IReadOnlyList<JunkFound> junk)
+    {
+        JunkFound[] real = [.. junk.Where(j => j.Doubt == Doubt.None)];
+        return $"One click: {By(UnsubscribeBy.OneClick)}. Web page: {By(UnsubscribeBy.Page)}. By mail: {By(UnsubscribeBy.Mail)}. "
+            + $"Only a link in the text: {By(UnsubscribeBy.None)}. No way: {real.Count(j => !j.CanUnsubscribe)}. Suspicious: {junk.Count - real.Length}.";
+
+        int By(UnsubscribeBy by) => real.Count(j => j.CanUnsubscribe && j.UnsubscribeBy == by);
+    }
+
+    public static string Chosen(IReadOnlyCollection<JunkFound> chosen) => chosen.Count == 0
+        ? "None ticked."
+        : $"{chosen.Count} ticked, {chosen.Count(j => j.UnsubscribeBy == UnsubscribeBy.OneClick)} of them with one click.";
 
     public static string Describe(Priority priority) => priority switch
     {

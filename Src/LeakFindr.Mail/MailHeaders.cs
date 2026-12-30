@@ -43,6 +43,31 @@ internal sealed partial class MailHeaders
 
     public bool CanUnsubscribe => First("List-Unsubscribe") is { Length: > 0 };
 
+    /// <summary>One click only from a sender that passed the check: a forged header could point anywhere.</summary>
+    public UnsubscribeBy UnsubscribeBy
+    {
+        get
+        {
+            UnsubscribeBy best = UnsubscribeBy.None;
+            bool oneClick = SenderCheck == SenderCheck.Passed
+                && First("List-Unsubscribe-Post")?.Trim().Equals("List-Unsubscribe=One-Click", StringComparison.OrdinalIgnoreCase) == true;
+            foreach (Match match in InBrackets().Matches(First("List-Unsubscribe") ?? "").Take(MaxAddresses))
+            {
+                // A long address can be spread over several lines, and is one all the same.
+                string address = string.Concat(match.Groups[1].Value.Where(c => !char.IsWhiteSpace(c)));
+                if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri))
+                    continue;
+                UnsubscribeBy found = uri.Scheme == Uri.UriSchemeMailto ? UnsubscribeBy.Mail
+                    : !IsWebsite(uri) ? UnsubscribeBy.None
+                    : oneClick && uri.Scheme == Uri.UriSchemeHttps ? UnsubscribeBy.OneClick
+                    : UnsubscribeBy.Page;
+                if (found > best)
+                    best = found;
+            }
+            return best;
+        }
+    }
+
     public bool IsBulk =>
         CanUnsubscribe || First("List-Id") is not null || First("Precedence")?.Trim().ToLowerInvariant() is "bulk" or "list";
 
@@ -88,6 +113,15 @@ internal sealed partial class MailHeaders
 
     private string? First(string name) =>
         _lines.Where(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(l => l.Value).FirstOrDefault();
+
+    /// <summary>Not a number or a bare name, which could be something in the home network.</summary>
+    private static bool IsWebsite(Uri uri) =>
+        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && uri.HostNameType is not (UriHostNameType.IPv4 or UriHostNameType.IPv6 or UriHostNameType.Basic or UriHostNameType.Unknown)
+        && uri.Host.Contains('.') && uri.UserInfo.Length == 0;
+
+    [GeneratedRegex("<([^<>]+)>")]
+    private static partial Regex InBrackets();
 
     [GeneratedRegex(@"\bdmarc=([a-z]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Dmarc();

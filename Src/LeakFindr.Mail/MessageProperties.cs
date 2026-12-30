@@ -64,7 +64,8 @@ internal abstract class MessageProperties
             headers.CanUnsubscribe,
             headers.IsBulk,
             headers.SenderCheck,
-            PlainText.Clean(Text(MessageId) ?? headers.MessageId ?? ""));
+            PlainText.Clean(Text(MessageId) ?? headers.MessageId ?? ""),
+            headers.UnsubscribeBy);
     }
 
     public string? Text(ushort id)

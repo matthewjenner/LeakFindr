@@ -130,12 +130,32 @@ public sealed class FindingsTests
     public void TheAdviceFitsTheSender()
     {
         MailMessage junk = Mail("Deals", "Big sale", "2026-12-01") with { IsBulk = true };
-        Advice(junk with { CanUnsubscribe = true }).Should().Be("Unsubscribe.");
+        Advice(junk with { CanUnsubscribe = true }).Should().Be("Unsubscribe with the link in its text.");
+        Advice(junk with { CanUnsubscribe = true, UnsubscribeBy = UnsubscribeBy.OneClick }).Should().Be("Can be unsubscribed with one click.");
         Advice(junk).Should().Contain("block it");
         Advice(junk with { CanUnsubscribe = true, SenderCheck = SenderCheck.Failed }).Should().StartWith("SUSPICIOUS").And.NotContain("nsubscribe");
         Advice(junk with { CanUnsubscribe = true }, Mail("Your order has shipped", "", "2026-12-02")).Should().Contain("have an account");
 
         static string Advice(params MailMessage[] messages) => FindingText.Advice(Find(null, messages).Junk.Single());
+    }
+
+    [Fact]
+    public void TheWaysToUnsubscribeAreCountedBySender()
+    {
+        IReadOnlyList<JunkFound> junk = Find(null,
+            Deal("a", UnsubscribeBy.Page, "2026-12-01"),
+            Deal("a", UnsubscribeBy.OneClick, "2026-12-02"),
+            Deal("a", UnsubscribeBy.None, "2026-12-03"),
+            Deal("b", UnsubscribeBy.Page, "2026-12-01"),
+            Deal("c", UnsubscribeBy.Mail, "2026-12-01"),
+            Deal("d", UnsubscribeBy.None, "2026-12-01"),
+            Deal("e", UnsubscribeBy.None, "2026-12-01") with { CanUnsubscribe = false },
+            Deal("f", UnsubscribeBy.Page, "2026-12-01") with { SenderCheck = SenderCheck.Failed }).Junk;
+        FindingText.Ways(junk).Should().Be("One click: 1. Web page: 1. By mail: 1. Only a link in the text: 1. No way: 1. Suspicious: 1.");
+        junk.Where(j => j.CanBeChosen).Select(j => j.Name).Order().Should().Equal("a", "b", "c");
+
+        static MailMessage Deal(string name, UnsubscribeBy by, string date) =>
+            Mail("Deals", "Big sale", date, name, $"x@{name}.invalid") with { IsBulk = true, CanUnsubscribe = true, UnsubscribeBy = by };
     }
 
     // Accounts

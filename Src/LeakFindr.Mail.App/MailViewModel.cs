@@ -3,8 +3,25 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace LeakFindr.Mail.App;
 
-/// <summary>One line in the list of subscriptions or junk.</summary>
+/// <summary>One line in the list of subscriptions.</summary>
 internal sealed record FoundRow(string Name, string From, string Facts, string Advice, bool IsSuspicious);
+
+/// <summary>One sender of junk. The tick is gone when the window closes, and nothing is sent.</summary>
+internal sealed partial class JunkRow(JunkFound junk, Action ticked) : ObservableObject
+{
+    public JunkFound Junk => junk;
+    public string Name => junk.Name;
+    public string From => junk.From;
+    public string Facts => FindingText.Describe(junk);
+    public string Advice => FindingText.Advice(junk);
+    public bool IsSuspicious => junk.Doubt != Doubt.None;
+    public bool CanBeChosen => junk.CanBeChosen;
+
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+
+    partial void OnIsChosenChanged(bool value) => ticked();
+}
 
 /// <summary>One account to move. The tick helps to keep one's place today: it is gone when the window closes.</summary>
 internal sealed partial class AccountRow(AccountFound account, Action ticked) : ObservableObject
@@ -35,8 +52,9 @@ internal sealed partial class MailViewModel(
     private MailSettings _saved = new();
     private CancellationTokenSource? _stop;
     private Findings _found = new([], [], [], []);
-    // Kept when the list is sorted anew, and the ticks with them.
+    // Kept when a list is sorted anew, and the ticks with them.
     private Dictionary<AccountFound, AccountRow> _accountRows = [];
+    private Dictionary<JunkFound, JunkRow> _junkRows = [];
 
     public SortChoice SubscriptionSort => field ??= new("Subscriptions", [.. Orders.Subscriptions.Select(o => o.Name)], SortAndRemember);
 
@@ -64,7 +82,14 @@ internal sealed partial class MailViewModel(
     public partial IReadOnlyList<FoundRow> Subscriptions { get; private set; } = [];
 
     [ObservableProperty]
-    public partial IReadOnlyList<FoundRow> Junk { get; private set; } = [];
+    public partial IReadOnlyList<JunkRow> Junk { get; private set; } = [];
+
+    /// <summary>How the senders of junk can be unsubscribed from.</summary>
+    [ObservableProperty]
+    public partial string Ways { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Chosen { get; private set; } = "";
 
     [ObservableProperty]
     public partial IReadOnlyList<AccountGroup> Accounts { get; private set; } = [];
@@ -199,9 +224,12 @@ internal sealed partial class MailViewModel(
             Status += $", {content.LeftOut} deleted, junk, sent or draft left out";
         _found = found;
         _accountRows = found.Accounts.Distinct().ToDictionary(a => a, a => new AccountRow(a, CountDone));
+        _junkRows = found.Junk.Distinct().ToDictionary(j => j, j => new JunkRow(j, CountChosen));
         Moved = found.Moved;
+        Ways = FindingText.Ways(found.Junk);
         Sort();
         CountDone();
+        CountChosen();
     }
 
     private void Sort()
@@ -211,11 +239,7 @@ internal sealed partial class MailViewModel(
             .. Orders.Subscriptions[SubscriptionSort.Index].Sort(_found.Subscriptions)
                 .Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None)),
         ];
-        Junk =
-        [
-            .. Orders.Junk[JunkSort.Index].Sort(_found.Junk)
-                .Select(j => new FoundRow(j.Name, j.From, FindingText.Describe(j), FindingText.Advice(j), j.Doubt != Doubt.None)),
-        ];
+        Junk = [.. Orders.Junk[JunkSort.Index].Sort(_junkRows.Keys).Select(j => _junkRows[j])];
         Accounts =
         [
             .. _accountRows.Values.GroupBy(r => r.Account.Priority).OrderBy(g => g.Key)
@@ -229,6 +253,8 @@ internal sealed partial class MailViewModel(
         Sort();
         Save(_saved with { Sorting = new[] { SubscriptionSort, JunkSort, AccountSort }.ToDictionary(c => c.List, c => c.Chosen!) });
     }
+
+    private void CountChosen() => Chosen = FindingText.Chosen([.. _junkRows.Values.Where(r => r.IsChosen).Select(r => r.Junk)]);
 
     private void CountDone()
     {

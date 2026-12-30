@@ -23,6 +23,20 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="JunkRow" x:DataType="vm:JunkRow">
+            <Border Classes="card" Classes.warn="{Binding IsSuspicious}" Padding="20,14" Margin="0,0,0,10">
+                <Grid ColumnDefinitions="36,*">
+                    <CheckBox IsChecked="{Binding IsChosen}" IsVisible="{Binding CanBeChosen}" MinWidth="0" VerticalAlignment="Top" Margin="0,-6,0,0"
+                              AutomationProperties.Name="{Binding Name}" />
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Classes="heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted" Text="{Binding From}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Facts}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <TextBlock Classes="quiet" Text="{Binding Advice}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
         <DataTemplate x:Key="SortBox" x:DataType="vm:SortChoice">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <TextBlock Classes="muted" Text="Sort by" VerticalAlignment="Center" />
@@ -86,10 +100,12 @@
                 <ScrollViewer>
                     <StackPanel Classes="page">
                         <TextBlock Classes="title" Text="Junk" />
-                        <TextBlock Classes="quiet" Text="Unsubscribe or block in Outlook." />
+                        <TextBlock x:Name="ChosenText" Classes="heading" Text="{Binding Chosen}" />
+                        <TextBlock x:Name="WaysText" Text="{Binding Ways}" TextWrapping="Wrap" />
+                        <TextBlock Classes="quiet" Text="Tick who should stop. Nothing is sent yet, and ticks last until you close this window. Those without a box: unsubscribe or block them in Outlook." />
                         <ContentControl x:Name="JunkSort" Content="{Binding JunkSort}" ContentTemplate="{StaticResource SortBox}" />
                         <TextBlock Text="None found in these messages." IsVisible="{Binding !Junk.Count}" />
-                        <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource FoundRow}" ItemsPanel="{StaticResource LongList}" />
+                        <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource JunkRow}" ItemsPanel="{StaticResource LongList}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
