@@ -5,8 +5,12 @@
   -->
   <Target Name="AvaloniaStats" />
 
-  <!-- The look, compiled into every program that asks for it. -->
+  <!-- The look and the icon, compiled into every program that asks for it. LeakFindr.ico is drawn from LeakFindr.svg. -->
+  <PropertyGroup Condition="'$(LeakFindrDarkroom)' == 'true'">
+    <ApplicationIcon>$(MSBuildThisFileDirectory)Src/Shared/LeakFindr.ico</ApplicationIcon>
+  </PropertyGroup>
   <ItemGroup Condition="'$(LeakFindrDarkroom)' == 'true'">
     <AvaloniaXaml Include="$(MSBuildThisFileDirectory)Src/Shared/*.axaml" Link="Theme/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(MSBuildThisFileDirectory)Src/Shared/LeakFindr.ico" Link="Theme/LeakFindr.ico" />
   </ItemGroup>
 </Project>
