@@ -88,6 +88,9 @@ How it is built:
 - `leakfindr-mail-cli [folder]` prints counts that are safe to share. `--show` adds the three lists, `--mail` lists every
   message; both are for Matt only. It uses the saved settings, and asks for the address when there is none (it is not
   an argument: a shell keeps those). It is for trying things out, and is not sandboxed.
+- `leakfindr-mail-cli --check-outlook [folder]` says whether Outlook's own mailbox files (`.ost`, `.pst`) could be read
+  where they are, with Outlook closed: format and counts, safe to share. Nothing else uses `MailboxFile` yet. Its tests
+  are built from the same description as the reader, so only Matt's run on real files can prove the layout.
 - The launcher references neither program: the build puts each in its own folder next to it. It starts one only when
   neither is running, whoever started it. `MailSandboxTests` run a real sandbox, next to the same script without one.
 - `Src/Shared` holds the look (Darkroom), compiled into each program by `LeakFindrDarkroom` in its project file.

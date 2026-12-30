@@ -9,6 +9,8 @@ internal static class Program
     {
         // Subjects are full of characters that the console's own encoding does not have.
         Console.OutputEncoding = Encoding.UTF8;
+        if (args is [MailCli.CheckOutlook, ..])
+            return MailCli.Check(args[1..], Console.Out, MailboxCheck.Run);
         return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), Saved, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
     }
 
@@ -21,8 +23,25 @@ internal static class Program
 /// </summary>
 internal static class MailCli
 {
+    internal const string CheckOutlook = "--check-outlook";
     private const string Show = "--show";
     private const string ShowMail = "--mail";
+
+    /// <summary>Whether Outlook's own files could be read where they are: in the usual folder, unless another is named.</summary>
+    public static int Check(string[] args, TextWriter output, Func<string, TextWriter, bool> check)
+    {
+        if (args.Length > 1 || args.Any(a => a.StartsWith('-')))
+            return Explain(output);
+        try
+        {
+            return check(args.FirstOrDefault() ?? MailboxCheck.UsualFolder, output) ? 0 : 1;
+        }
+        catch (Exception error)
+        {
+            output.WriteLine("error: " + FindingText.Problem(error));
+            return 1;
+        }
+    }
 
     /// <param name="settings">What the launcher and the mail window have saved. Used here, never changed.</param>
     /// <param name="ask">Reads one line from the person at the keyboard.</param>
@@ -70,6 +89,8 @@ internal static class MailCli
         output.WriteLine("name another. For your eyes only:");
         output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
         output.WriteLine("  --mail  lists every message");
+        output.WriteLine("Or: leakfindr-mail-cli --check-outlook [folder]");
+        output.WriteLine("Checks whether Outlook's own mailbox files could be read. Close Outlook first. Safe to share.");
         return 1;
     }
 
