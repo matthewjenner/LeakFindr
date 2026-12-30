@@ -2,16 +2,20 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace LeakFindr.Mail.App;
 
-/// <summary>The box above a list that says how it is sorted.</summary>
-/// <param name="list">Names the list in the settings.</param>
-/// <param name="chosen">For when another way was chosen in the box.</param>
-internal sealed class SortChoice(string list, IReadOnlyList<string> names, Action chosen) : ObservableObject
+/// <summary>A box above a list that says how it is sorted, or what is in it.</summary>
+/// <param name="label">What stands before the box.</param>
+/// <param name="list">Names the choice in the settings.</param>
+/// <param name="chosen">For when something else was chosen in the box.</param>
+/// <param name="usual">What is chosen at first.</param>
+internal sealed class SortChoice(string label, string list, IReadOnlyList<string> names, Action chosen, int usual = 0) : ObservableObject
 {
+    public string Label => label;
+
     public string List => list;
 
     public IReadOnlyList<string> Names => names;
 
-    public int Index { get; private set; }
+    public int Index { get; private set; } = usual;
 
     public string? Chosen
     {

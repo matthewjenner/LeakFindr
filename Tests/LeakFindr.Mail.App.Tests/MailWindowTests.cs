@@ -81,10 +81,10 @@ public sealed class MailWindowTests
         ui.Shown.Should().Contain("1 of 2 ticked.");
 
         ui.Reopen();
-        ui.All<ComboBox>().Single().SelectedItem.Should().Be("Price, lowest first");
+        ui.Box("Sort by").SelectedItem.Should().Be("Price, lowest first");
         First("Zebra", "Acme");
         ui.Click("JunkTab");
-        ui.All<ComboBox>().Single().SelectedItem.Should().Be("Most a month");
+        ui.Box("Sort by").SelectedItem.Should().Be("Most a month");
         ui.SettingsText.Should().Contain(Old, "sorting must not forget it");
 
         void First(string first, string second) =>
@@ -104,7 +104,7 @@ public sealed class MailWindowTests
         ], 0);
         ui.Click("JunkTab");
         ui.Click("ReadAgainButton");
-        ui.Shown.Should().Contain("One click: 1. Web page: 1.").And.Contain("None ticked.");
+        ui.Shown.Should().Contain("One click: 1 senders, 1 messages").And.Contain("None ticked.");
         ui.SortBy("Can unsubscribe first");
         ui.All<CheckBox>().Should().HaveCount(2, "the others cannot be helped with, or must not get an answer");
         ui.Click(ui.All<CheckBox>().First());
@@ -121,6 +121,47 @@ public sealed class MailWindowTests
         static MailMessage Deals(string name, UnsubscribeBy by) =>
             MailHarness.Mail(name, $"x@{name.Replace(" ", "").ToLowerInvariant()}.invalid", "Everything must go", "Unsubscribe")
                 with { IsBulk = true, CanUnsubscribe = true, UnsubscribeBy = by };
+    });
+
+    [Fact]
+    public Task ThePeriodHoldsForAllListsAndIsRemembered() => TestApp.Run(() =>
+    {
+        using var ui = new MailHarness(Old);
+        ui.Read = _ => new MailFolderContent([.. Both("New", 2026), .. Both("Old", 2020)], 0);
+        ui.Click("ReadAgainButton");
+        foreach (string page in new[] { "Subscriptions", "Junk", "Accounts" })
+        {
+            ui.Click(page + "Tab");
+            ui.Box("Last mail").SelectedItem.Should().Be("Last 3 years");
+            ui.Shown.Should().Contain("New ").And.NotContain("Old Deals").And.NotContain("Old Films").And.Contain("1 with only older mail not shown.");
+        }
+        ui.Shown.Should().Contain("1 to move.");
+
+        ui.Click("JunkTab");
+        ui.Choose("Last mail", "Any time");
+        ui.Shown.Should().Contain("Old Deals").And.NotContain("not shown.");
+        ui.Click(ui.All<CheckBox>().Last());
+        ui.Shown.Should().Contain("1 ticked");
+        if (Environment.GetEnvironmentVariable("LEAKFINDR_SHOTS") is { Length: > 0 } folder)
+            ui.Save(Path.Combine(folder, "mail-junk-period.png"));
+        ui.Choose("Last mail", "Last 12 months");
+        ui.Shown.Should().Contain("None ticked.", "nobody should be unsubscribed from unseen");
+
+        ui.Reopen();
+        ui.Box("Last mail").SelectedItem.Should().Be("Last 12 months");
+        ui.Shown.Should().Contain("New Films").And.NotContain("Old Films");
+
+        static MailMessage[] Both(string name, int year)
+        {
+            var date = new DateTimeOffset(new DateTime(year, 12, 20, 12, 0, 0));
+            string from = name.ToLowerInvariant();
+            return
+            [
+                MailHarness.Mail(name + " Films", $"x@{from}films.invalid", "Your plan renews soon", "Your monthly plan renews for $5.00.") with { Date = date },
+                MailHarness.Mail(name + " Deals", $"x@{from}deals.invalid", "Everything must go", "Unsubscribe")
+                    with { Date = date, IsBulk = true, CanUnsubscribe = true, UnsubscribeBy = UnsubscribeBy.Page },
+            ];
+        }
     });
 
     [Fact]
@@ -306,12 +347,19 @@ internal sealed class MailHarness : IDisposable
     public void Click(Control control)
     {
         control.BringIntoView();
-        Dispatcher.UIThread.RunJobs();
-        // What is under the mouse is known only once a frame has been drawn.
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
-        Point at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), _window)!.Value;
-        if (_window.InputHitTest(at) is not Visual hit || (hit != control && !control.IsVisualAncestorOf(hit)))
+        Point at = default;
+        // What is under the mouse is known only once it has been drawn, which another thread has a part in.
+        bool isThere = SpinWait.SpinUntil(
+            () =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), _window)!.Value;
+                return _window.InputHitTest(at) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
+            },
+            TimeSpan.FromSeconds(3));
+        if (!isThere)
             throw new InvalidOperationException(control.Name + " cannot be clicked");
         _window.MouseMove(at, RawInputModifiers.None);
         _window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
@@ -319,9 +367,13 @@ internal sealed class MailHarness : IDisposable
         Settle();
     }
 
-    public void SortBy(string name)
+    public ComboBox Box(string label) => All<ComboBox>().Single(b => ((SortChoice)b.DataContext!).Label == label);
+
+    public void SortBy(string name) => Choose("Sort by", name);
+
+    public void Choose(string label, string name)
     {
-        All<ComboBox>().Single().SelectedItem = name;
+        Box(label).SelectedItem = name;
         Settle();
     }
 

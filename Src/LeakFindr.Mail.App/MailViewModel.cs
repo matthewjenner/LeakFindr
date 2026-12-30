@@ -39,7 +39,7 @@ internal sealed partial class AccountRow(AccountFound account, Action ticked) : 
 
 internal sealed record AccountGroup(string Title, IReadOnlyList<AccountRow> Accounts);
 
-/// <summary>The whole window. Only the old address and how the lists are sorted are remembered.</summary>
+/// <summary>The whole window. Only the old address and the choices above the lists are remembered.</summary>
 /// <param name="sandboxed">Without the sandbox nothing is read or saved, and nothing can be used.</param>
 /// <param name="places">The mailbox files, or the one folder, that the launcher lets this program read.</param>
 internal sealed partial class MailViewModel(
@@ -56,11 +56,16 @@ internal sealed partial class MailViewModel(
     private Dictionary<AccountFound, AccountRow> _accountRows = [];
     private Dictionary<JunkFound, JunkRow> _junkRows = [];
 
-    public SortChoice SubscriptionSort => field ??= new("Subscriptions", [.. Orders.Subscriptions.Select(o => o.Name)], SortAndRemember);
+    public SortChoice SubscriptionSort => field ??= new("Sort by", "Subscriptions", [.. Orders.Subscriptions.Select(o => o.Name)], ListAndRemember);
 
-    public SortChoice JunkSort => field ??= new("Junk", [.. Orders.Junk.Select(o => o.Name)], SortAndRemember);
+    public SortChoice JunkSort => field ??= new("Sort by", "Junk", [.. Orders.Junk.Select(o => o.Name)], ListAndRemember);
 
-    public SortChoice AccountSort => field ??= new("Accounts", [.. Orders.Accounts.Select(o => o.Name)], SortAndRemember);
+    public SortChoice AccountSort => field ??= new("Sort by", "Accounts", [.. Orders.Accounts.Select(o => o.Name)], ListAndRemember);
+
+    /// <summary>The same for all lists.</summary>
+    public SortChoice PeriodChoice => field ??= new("Last mail", "Period", [.. Period.All.Select(p => p.Name)], ListAndRemember, Period.Usual);
+
+    private SortChoice[] Choices => [SubscriptionSort, JunkSort, AccountSort, PeriodChoice];
 
     [ObservableProperty]
     public partial int Page { get; set; }
@@ -83,6 +88,16 @@ internal sealed partial class MailViewModel(
 
     [ObservableProperty]
     public partial IReadOnlyList<JunkRow> Junk { get; private set; } = [];
+
+    /// <summary>What the period leaves out of each list, or null.</summary>
+    [ObservableProperty]
+    public partial string? OlderSubscriptions { get; private set; }
+
+    [ObservableProperty]
+    public partial string? OlderJunk { get; private set; }
+
+    [ObservableProperty]
+    public partial string? OlderAccounts { get; private set; }
 
     /// <summary>How the senders of junk can be unsubscribed from.</summary>
     [ObservableProperty]
@@ -128,7 +143,7 @@ internal sealed partial class MailViewModel(
             return;
         }
         OldAddress = _saved.OldAddress ?? "";
-        foreach (SortChoice choice in new[] { SubscriptionSort, JunkSort, AccountSort })
+        foreach (SortChoice choice in Choices)
             choice.Restore(_saved.Sorting?.GetValueOrDefault(choice.List));
         await ReadAsync();
     }
@@ -225,36 +240,45 @@ internal sealed partial class MailViewModel(
         _found = found;
         _accountRows = found.Accounts.Distinct().ToDictionary(a => a, a => new AccountRow(a, CountDone));
         _junkRows = found.Junk.Distinct().ToDictionary(j => j, j => new JunkRow(j, CountChosen));
-        Moved = found.Moved;
-        Ways = FindingText.Ways(found.Junk);
-        Sort();
+        List();
+    }
+
+    /// <summary>Fills the lists with what is in the period, sorted as chosen.</summary>
+    private void List()
+    {
+        Period period = Period.All[PeriodChoice.Index];
+        DateOnly now = today();
+        SubscriptionFound[] subscriptions = [.. _found.Subscriptions.Where(s => period.Has(s.LastMail, now))];
+        JunkFound[] junk = [.. _junkRows.Keys.Where(j => period.Has(j.LastMail, now))];
+        AccountFound[] accounts = [.. _accountRows.Keys.Where(a => period.Has(a.LastMail, now))];
+        Subscriptions =
+        [
+            .. Orders.Subscriptions[SubscriptionSort.Index].Sort(subscriptions)
+                .Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None)),
+        ];
+        Junk = [.. Orders.Junk[JunkSort.Index].Sort(junk).Select(j => _junkRows[j])];
+        Accounts =
+        [
+            .. accounts.GroupBy(a => a.Priority).OrderBy(g => g.Key)
+                .Select(g => new AccountGroup(FindingText.Describe(g.Key), [.. Orders.Accounts[AccountSort.Index].Sort(g).Select(a => _accountRows[a])])),
+        ];
+        Moved = [.. _found.Moved.Where(a => period.Has(a.LastMail, now))];
+        OlderSubscriptions = FindingText.Older(_found.Subscriptions.Count - subscriptions.Length);
+        OlderJunk = FindingText.Older(_junkRows.Count - junk.Length);
+        OlderAccounts = FindingText.Older(_accountRows.Count - accounts.Length);
+        Ways = FindingText.Ways(junk);
         CountDone();
         CountChosen();
     }
 
-    private void Sort()
+    private void ListAndRemember()
     {
-        Subscriptions =
-        [
-            .. Orders.Subscriptions[SubscriptionSort.Index].Sort(_found.Subscriptions)
-                .Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None)),
-        ];
-        Junk = [.. Orders.Junk[JunkSort.Index].Sort(_junkRows.Keys).Select(j => _junkRows[j])];
-        Accounts =
-        [
-            .. _accountRows.Values.GroupBy(r => r.Account.Priority).OrderBy(g => g.Key)
-                .Select(g => new AccountGroup(
-                    FindingText.Describe(g.Key), [.. Orders.Accounts[AccountSort.Index].Sort(g.Select(r => r.Account)).Select(a => _accountRows[a])])),
-        ];
+        List();
+        Save(_saved with { Sorting = Choices.ToDictionary(c => c.List, c => c.Chosen!) });
     }
 
-    private void SortAndRemember()
-    {
-        Sort();
-        Save(_saved with { Sorting = new[] { SubscriptionSort, JunkSort, AccountSort }.ToDictionary(c => c.List, c => c.Chosen!) });
-    }
-
-    private void CountChosen() => Chosen = FindingText.Chosen([.. _junkRows.Values.Where(r => r.IsChosen).Select(r => r.Junk)]);
+    /// <summary>Of those in the list: a tick that cannot be seen does not count.</summary>
+    private void CountChosen() => Chosen = FindingText.Chosen([.. Junk.Where(r => r.IsChosen).Select(r => r.Junk)]);
 
     private void CountDone()
     {

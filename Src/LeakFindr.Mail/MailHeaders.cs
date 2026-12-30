@@ -43,14 +43,18 @@ internal sealed partial class MailHeaders
 
     public bool CanUnsubscribe => First("List-Unsubscribe") is { Length: > 0 };
 
-    /// <summary>One click only from a sender that passed the check: a forged header could point anywhere.</summary>
+    /// <summary>
+    /// One click only when the sender passed the check and signed both headers, as RFC 8058 demands: others could have been
+    /// added by anyone on the way, and could point anywhere.
+    /// </summary>
     public UnsubscribeBy UnsubscribeBy
     {
         get
         {
             UnsubscribeBy best = UnsubscribeBy.None;
             bool oneClick = SenderCheck == SenderCheck.Passed
-                && First("List-Unsubscribe-Post")?.Trim().Equals("List-Unsubscribe=One-Click", StringComparison.OrdinalIgnoreCase) == true;
+                && First("List-Unsubscribe-Post")?.Trim().Equals("List-Unsubscribe=One-Click", StringComparison.OrdinalIgnoreCase) == true
+                && SignedUnsubscribe;
             foreach (Match match in InBrackets().Matches(First("List-Unsubscribe") ?? "").Take(MaxAddresses))
             {
                 // A long address can be spread over several lines, and is one all the same.
@@ -111,8 +115,45 @@ internal sealed partial class MailHeaders
     public static IEnumerable<string> AddressesIn(string text) =>
         Address().Matches(text).Take(MaxAddresses).Select(m => PlainText.Clean(m.Value).ToLowerInvariant());
 
-    private string? First(string name) =>
-        _lines.Where(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(l => l.Value).FirstOrDefault();
+    private string? First(string name) => All(name).FirstOrDefault();
+
+    /// <summary>
+    /// A signature that the receiving server found valid covers both headers. Each may be there only once: a signature does
+    /// not cover one that was put on top later.
+    /// </summary>
+    private bool SignedUnsubscribe
+    {
+        get
+        {
+            if (All("List-Unsubscribe").Count() != 1 || All("List-Unsubscribe-Post").Count() != 1)
+                return false;
+            string[] valid = [.. (First("Authentication-Results") ?? "").Split(';')
+                .Where(r => ValidSignature().IsMatch(r)).SelectMany(r => SignedBy().Matches(r)).Select(m => m.Groups[1].Value)];
+            return All("DKIM-Signature").Take(MaxAddresses).Any(signature =>
+            {
+                string[] parts = signature.Split(';', StringSplitOptions.TrimEntries);
+                string domain = Part("d");
+                string[] covered = Part("h").Split(':', StringSplitOptions.TrimEntries);
+                return domain.Length > 0
+                    && valid.Any(v => v.Equals(domain, StringComparison.OrdinalIgnoreCase) || v.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))
+                    && covered.Contains("List-Unsubscribe", StringComparer.OrdinalIgnoreCase)
+                    && covered.Contains("List-Unsubscribe-Post", StringComparer.OrdinalIgnoreCase);
+
+                string Part(string name) => parts.Select(p => p.Split('=', 2, StringSplitOptions.TrimEntries))
+                    .FirstOrDefault(p => p.Length == 2 && p[0] == name)?[1] ?? "";
+            });
+        }
+    }
+
+    private IEnumerable<string> All(string name) =>
+        _lines.Where(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(l => l.Value);
+
+    [GeneratedRegex(@"\bdkim=pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ValidSignature();
+
+    // Servers name the signer as a domain, or as an address in it that can lack the part before the @.
+    [GeneratedRegex(@"\bheader\.(?:d=|i=[^\s@;]{0,64}@)([a-z0-9][a-z0-9.-]{0,252})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SignedBy();
 
     /// <summary>Not a number or a bare name, which could be something in the home network.</summary>
     private static bool IsWebsite(Uri uri) =>

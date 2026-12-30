@@ -5,7 +5,7 @@ namespace LeakFindr.Mail;
 /// <param name="Folder">Where the saved messages are.</param>
 /// <param name="OldAddress">The address to move accounts away from.</param>
 /// <param name="Mailboxes">The files of the Outlook mailboxes to read. With any, the folder is not read.</param>
-/// <param name="Sorting">How each list of the mail window is sorted, by the list's name.</param>
+/// <param name="Sorting">How each list of the mail window is sorted, by the list's name, and the period that is shown.</param>
 public sealed record MailSettings(
     string? Folder = null,
     string? OldAddress = null,

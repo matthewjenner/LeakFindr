@@ -34,13 +34,20 @@ public sealed class MsgFileTests
     [InlineData("", UnsubscribeBy.None)]
     public void TheWayToUnsubscribeIsRead(string header, UnsubscribeBy expected)
     {
-        const string passed = "Authentication-Results: mx.example.com; dmarc=pass\r\n", post = "List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n";
+        const string post = "List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n";
+        const string signed = "DKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=x;\r\n\th=From:To:List-Unsubscribe:\r\n\t List-Unsubscribe-Post; b=abc=\r\n";
+        const string passed = "Authentication-Results: mx.example.net; dkim=pass header.i=@example.com; dmarc=pass\r\n" + signed;
         header = "List-Unsubscribe: " + header + "\r\n";
         By(passed + post + header).Should().Be(expected);
+        By(passed.Replace("header.i=@", "header.d=") + post + header).Should().Be(expected);
 
         UnsubscribeBy otherwise = expected == UnsubscribeBy.OneClick ? UnsubscribeBy.Page : expected;
         By(passed + header).Should().Be(otherwise, "the sender does not say that one click is enough");
-        By(post + header).Should().Be(otherwise, "nobody checked who the sender is");
+        By(signed + post + header).Should().Be(otherwise, "nobody checked who the sender is");
+        By(passed.Replace("dkim=pass", "dkim=fail") + post + header).Should().Be(otherwise, "the signature is not valid");
+        By(passed.Replace("@example.com", "@example.org") + post + header).Should().Be(otherwise, "another signature is valid");
+        By(passed.Replace("List-Unsubscribe-Post;", "Date;") + post + header).Should().Be(otherwise, "it does not cover both headers");
+        By("List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n" + passed + post + header).Should().Be(otherwise, "one was added on the way");
 
         static UnsubscribeBy By(string headers) => MsgFile.Read(new MadeUpMessage { Headers = headers }.Write()).UnsubscribeBy;
     }

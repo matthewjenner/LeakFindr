@@ -44,11 +44,22 @@ public static class FindingText
     public static string Ways(IReadOnlyList<JunkFound> junk)
     {
         JunkFound[] real = [.. junk.Where(j => j.Doubt == Doubt.None)];
-        return $"One click: {By(UnsubscribeBy.OneClick)}. Web page: {By(UnsubscribeBy.Page)}. By mail: {By(UnsubscribeBy.Mail)}. "
-            + $"Only a link in the text: {By(UnsubscribeBy.None)}. No way: {real.Count(j => !j.CanUnsubscribe)}. Suspicious: {junk.Count - real.Length}.";
+        return string.Join('\n',
+            Line("One click", By(UnsubscribeBy.OneClick)),
+            Line("Web page", By(UnsubscribeBy.Page)),
+            Line("By mail", By(UnsubscribeBy.Mail)),
+            Line("Only a link in the text", By(UnsubscribeBy.None)),
+            Line("No way", real.Where(j => !j.CanUnsubscribe)),
+            Line("Suspicious", junk.Where(j => j.Doubt != Doubt.None)));
 
-        int By(UnsubscribeBy by) => real.Count(j => j.CanUnsubscribe && j.UnsubscribeBy == by);
+        IEnumerable<JunkFound> By(UnsubscribeBy by) => real.Where(j => j.CanUnsubscribe && j.UnsubscribeBy == by);
+
+        static string Line(string way, IEnumerable<JunkFound> those) =>
+            $"{way}: {those.Count()} senders, {those.Sum(j => j.Recent)} messages in the last 3 months";
     }
+
+    /// <summary>What a period leaves out, or null for nothing.</summary>
+    public static string? Older(int count) => count == 0 ? null : $"{count} with only older mail not shown.";
 
     public static string Chosen(IReadOnlyCollection<JunkFound> chosen) => chosen.Count == 0
         ? "None ticked."

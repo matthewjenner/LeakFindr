@@ -44,6 +44,17 @@ public sealed class OrdersTests
     }
 
     [Fact]
+    public void APeriodStartsOnTheSameDayAndHidesNothingWithoutADate()
+    {
+        var today = new DateOnly(2026, 12, 30);
+        Period.All[Period.Usual].Name.Should().Be("Last 3 years");
+        Period.All[Period.Usual].Has(new DateOnly(2023, 12, 30), today).Should().BeTrue();
+        Period.All[Period.Usual].Has(new DateOnly(2023, 12, 29), today).Should().BeFalse();
+        Period.All.Should().OnlyContain(p => p.Has(null, today));
+        Period.All.Single(p => p.Name == "Any time").Has(new DateOnly(1999, 1, 1), today).Should().BeTrue();
+    }
+
+    [Fact]
     public void TheCostOfAYearIsShownWhenItIsNotThePriceItself()
     {
         FindingText.Describe(Subscription("a", 15.49m, Rhythm.Monthly, 5, 25)).Should().StartWith("$15.49 monthly ($185.88 a year), next");

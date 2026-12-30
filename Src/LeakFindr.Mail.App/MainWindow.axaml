@@ -39,8 +39,8 @@
         </DataTemplate>
         <DataTemplate x:Key="SortBox" x:DataType="vm:SortChoice">
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBlock Classes="muted" Text="Sort by" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding Names}" SelectedItem="{Binding Chosen}" MinWidth="250" AutomationProperties.Name="Sort by" />
+                <TextBlock Classes="muted" Text="{Binding Label}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Names}" SelectedItem="{Binding Chosen}" MinWidth="160" AutomationProperties.Name="{Binding Label}" />
             </StackPanel>
         </DataTemplate>
     </Window.Resources>
@@ -89,7 +89,11 @@
                     <StackPanel Classes="page">
                         <TextBlock Classes="title" Text="Subscriptions" />
                         <TextBlock Classes="quiet" Text="Suggested: trials that are ending first, then what costs the most in a year. To cancel, go to the company's own site: never through a link in a message." />
-                        <ContentControl x:Name="SubscriptionSort" Content="{Binding SubscriptionSort}" ContentTemplate="{StaticResource SortBox}" />
+                        <WrapPanel ItemSpacing="24" LineSpacing="10">
+                            <ContentControl Content="{Binding PeriodChoice}" ContentTemplate="{StaticResource SortBox}" />
+                            <ContentControl x:Name="SubscriptionSort" Content="{Binding SubscriptionSort}" ContentTemplate="{StaticResource SortBox}" />
+                        </WrapPanel>
+                        <TextBlock Classes="muted" Text="{Binding OlderSubscriptions}" IsVisible="{Binding OlderSubscriptions, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Text="None found in these messages." IsVisible="{Binding !Subscriptions.Count}" />
                         <ItemsControl ItemsSource="{Binding Subscriptions}" ItemTemplate="{StaticResource FoundRow}" ItemsPanel="{StaticResource LongList}" />
                     </StackPanel>
@@ -103,7 +107,11 @@
                         <TextBlock x:Name="ChosenText" Classes="heading" Text="{Binding Chosen}" />
                         <TextBlock x:Name="WaysText" Text="{Binding Ways}" TextWrapping="Wrap" />
                         <TextBlock Classes="quiet" Text="Tick who should stop. Nothing is sent yet, and ticks last until you close this window. Those without a box: unsubscribe or block them in Outlook." />
-                        <ContentControl x:Name="JunkSort" Content="{Binding JunkSort}" ContentTemplate="{StaticResource SortBox}" />
+                        <WrapPanel ItemSpacing="24" LineSpacing="10">
+                            <ContentControl Content="{Binding PeriodChoice}" ContentTemplate="{StaticResource SortBox}" />
+                            <ContentControl x:Name="JunkSort" Content="{Binding JunkSort}" ContentTemplate="{StaticResource SortBox}" />
+                        </WrapPanel>
+                        <TextBlock Classes="muted" Text="{Binding OlderJunk}" IsVisible="{Binding OlderJunk, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Text="None found in these messages." IsVisible="{Binding !Junk.Count}" />
                         <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource JunkRow}" ItemsPanel="{StaticResource LongList}" />
                     </StackPanel>
@@ -116,7 +124,11 @@
                         <TextBlock Classes="title" Text="Accounts to move" />
                         <TextBlock x:Name="ProgressText" Classes="heading" Text="{Binding Progress}" TextWrapping="Wrap" />
                         <TextBlock Classes="quiet" Text="Ticks last until you close this window. An account that has written to your new address moves to the list at the end by itself. What to move first stays on top, however you sort." />
-                        <ContentControl x:Name="AccountSort" Content="{Binding AccountSort}" ContentTemplate="{StaticResource SortBox}" />
+                        <WrapPanel ItemSpacing="24" LineSpacing="10">
+                            <ContentControl Content="{Binding PeriodChoice}" ContentTemplate="{StaticResource SortBox}" />
+                            <ContentControl x:Name="AccountSort" Content="{Binding AccountSort}" ContentTemplate="{StaticResource SortBox}" />
+                        </WrapPanel>
+                        <TextBlock Classes="muted" Text="{Binding OlderAccounts}" IsVisible="{Binding OlderAccounts, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <ItemsControl ItemsSource="{Binding Accounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AccountGroup">
@@ -162,7 +174,7 @@
                 <ScrollViewer>
                     <StackPanel Classes="page" MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock Classes="title" Text="Settings" />
-                        <TextBlock Classes="quiet" Text="Which mail to read, the address and how you sort are remembered on this PC. Nothing from your mail is ever stored." />
+                        <TextBlock Classes="quiet" Text="Which mail to read, the address, how you sort and the period are remembered on this PC. Nothing from your mail is ever stored." />
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="Mail that is read" />

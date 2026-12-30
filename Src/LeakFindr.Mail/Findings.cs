@@ -39,6 +39,7 @@ public sealed record SubscriptionFound(
 /// <param name="CanUnsubscribe">In the headers or with a link in the text.</param>
 /// <param name="HasAccount">The same sender also writes about an account, orders or bills.</param>
 /// <param name="UnsubscribeBy">As the newest message says that has it in its headers: older ones may not work anymore.</param>
+/// <param name="Recent">Messages in the last 3 months.</param>
 public sealed record JunkFound(
     string Name,
     string From,
@@ -48,7 +49,8 @@ public sealed record JunkFound(
     bool CanUnsubscribe,
     bool HasAccount,
     Doubt Doubt,
-    UnsubscribeBy UnsubscribeBy = UnsubscribeBy.None)
+    UnsubscribeBy UnsubscribeBy = UnsubscribeBy.None,
+    int Recent = 0)
 {
     /// <summary>Worth a tick: a real sender with a known way to unsubscribe. A suspicious one must never get an answer.</summary>
     public bool CanBeChosen => Doubt == Doubt.None && UnsubscribeBy != UnsubscribeBy.None;
@@ -183,7 +185,8 @@ public sealed record Findings(
             junk.Any(r => r.OffersUnsubscribe),
             all.Any(r => r.Is(Topics.Account)),
             DoubtOf(junk[0].Sender, bills: false),
-            junk.Select(r => r.Message.UnsubscribeBy).FirstOrDefault(by => by != UnsubscribeBy.None));
+            junk.Select(r => r.Message.UnsubscribeBy).FirstOrDefault(by => by != UnsubscribeBy.None),
+            junk.Count(r => r.Date >= today.AddMonths(-3)));
     }
 
     private static (AccountFound, bool Moved)? AccountOf(Read[] all, string oldAddress)

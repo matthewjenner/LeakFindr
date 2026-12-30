@@ -147,11 +147,17 @@ public sealed class FindingsTests
             Deal("a", UnsubscribeBy.OneClick, "2026-12-02"),
             Deal("a", UnsubscribeBy.None, "2026-12-03"),
             Deal("b", UnsubscribeBy.Page, "2026-12-01"),
-            Deal("c", UnsubscribeBy.Mail, "2026-12-01"),
+            Deal("c", UnsubscribeBy.Mail, "2026-09-28"),
             Deal("d", UnsubscribeBy.None, "2026-12-01"),
             Deal("e", UnsubscribeBy.None, "2026-12-01") with { CanUnsubscribe = false },
             Deal("f", UnsubscribeBy.Page, "2026-12-01") with { SenderCheck = SenderCheck.Failed }).Junk;
-        FindingText.Ways(junk).Should().Be("One click: 1. Web page: 1. By mail: 1. Only a link in the text: 1. No way: 1. Suspicious: 1.");
+        FindingText.Ways(junk).Split('\n').Should().Equal(
+            "One click: 1 senders, 3 messages in the last 3 months",
+            "Web page: 1 senders, 1 messages in the last 3 months",
+            "By mail: 1 senders, 0 messages in the last 3 months",
+            "Only a link in the text: 1 senders, 1 messages in the last 3 months",
+            "No way: 1 senders, 1 messages in the last 3 months",
+            "Suspicious: 1 senders, 1 messages in the last 3 months");
         junk.Where(j => j.CanBeChosen).Select(j => j.Name).Order().Should().Equal("a", "b", "c");
 
         static MailMessage Deal(string name, UnsubscribeBy by, string date) =>
