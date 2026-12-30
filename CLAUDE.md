@@ -57,8 +57,8 @@ its Windows sandbox, on Matt's real mail. Only Matt runs them live. New work sto
 
 ## The mail program
 
-A separate program, run once in a while, that reads messages Matt has saved from classic
-Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) and answers three questions:
+A separate program, run once in a while, that reads the mailboxes classic Outlook keeps on this PC (`.ost`, `.pst`) where
+they are, with Outlook closed, or a folder with messages saved from it (`.msg`). It answers three questions:
 
 1. **Subscriptions to cancel:** price, rhythm, last mail, next renewal, and why it was flagged.
 2. **Junk to stop:** bulk senders, by how much they send, and whether they offer a way to unsubscribe.
@@ -67,15 +67,16 @@ Outlook (search all mailboxes, select, drag to a folder: one `.msg` file each) a
 
 Rules:
 
-- It has no sign-in, no network code and no provider's code. Two settings are stored, since Matt does not want to type them
+- It has no sign-in, no network code and no provider's code. Settings are stored, since Matt does not want to type them
   every time (`MailSettingsStore`; the guard covers both places): the old address by the mail program, in
-  `%APPDATA%/LeakFindrMail`, and the folder by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
+  `%APPDATA%/LeakFindrMail`, and what to read by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
   stored: results are gone when it closes.
 - The mail window runs only in a Windows AppContainer without capabilities, which the launcher starts (`MailSandbox`): no
-  network, and no files but the saved messages (reading) and its own settings. Outside one it refuses to work. Never add
+  network, and no files but the chosen mail (reading) and its own settings. Outside one it refuses to work. Never add
   a capability, and never fall back to starting it without the sandbox.
-- The sandboxed program can change its own settings, so the launcher never takes the folder from there once it has saved
-  one: it gives access to that folder (`MailAccess`).
+- Of Outlook's folder, it gets access to the ticked mailbox files only, never to the folder.
+- The sandboxed program can change its own settings, so the launcher never takes what to read from there once it has
+  saved its own: it gives access to that (`MailAccess`).
 - It opens the mail for reading only, and never loads anything of the bank app's.
 - Mail is hostile input: plain text only, no HTML, remote images or attachments, and no link can be clicked. A sender that
   fails email authentication is marked as suspicious, since fake renewal notices are a common scam.
@@ -88,12 +89,14 @@ How it is built:
 - `leakfindr-mail-cli [folder]` prints counts that are safe to share. `--show` adds the three lists, `--mail` lists every
   message; both are for Matt only. It uses the saved settings, and asks for the address when there is none (it is not
   an argument: a shell keeps those). It is for trying things out, and is not sandboxed.
-- `leakfindr-mail-cli --check-outlook [folder]` says whether Outlook's own mailbox files (`.ost`, `.pst`) could be read
-  where they are, with Outlook closed: format and counts, safe to share. Nothing else uses `MailboxFile` yet. Its tests
-  are built from the same description as the reader, so only Matt's run on real files can prove the layout.
+- `leakfindr-mail-cli --check-outlook [folder]` says whether Outlook's mailbox files can be read: format and counts, safe
+  to share. `MadeUpMailbox` follows the same description as the reader (`MailboxFile`, `MailboxHeap`, `MailboxProperties`),
+  so only Matt's run on real files can prove the layout. His are format 36, not encoded; an encoded file is refused.
+- From a mailbox, only mail is read (`IPM.Note`), and not from deleted, junk, sent and draft folders, which are known by
+  their English names (`MailboxFile.LeftOut`). Copies count once, by Message-ID and sender.
 - The launcher references neither program: the build puts each in its own folder next to it. It starts one only when
   neither is running, whoever started it. `MailSandboxTests` run a real sandbox, next to the same script without one.
-- `Src/Shared` holds the look (Darkroom), compiled into each program by `LeakFindrDarkroom` in its project file.
+- `Src/Shared` holds the look (Darkroom) and the icon, compiled into each program by `LeakFindrDarkroom` in its project file.
 - `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
   subject, since advertising is full of "renews" and "your account".
 - `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.

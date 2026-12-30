@@ -23,9 +23,13 @@ internal sealed record AccountGroup(string Title, IReadOnlyList<AccountRow> Acco
 
 /// <summary>The whole window. Only the old address is remembered.</summary>
 /// <param name="sandboxed">Without the sandbox nothing is read or saved, and nothing can be used.</param>
-/// <param name="folder">The one folder that the launcher lets this program read.</param>
+/// <param name="places">The mailbox files, or the one folder, that the launcher lets this program read.</param>
 internal sealed partial class MailViewModel(
-    bool sandboxed, string? folder, MailSettingsStore store, Func<string, CancellationToken, MailFolderContent> read, Func<DateOnly> today) : ObservableObject
+    bool sandboxed,
+    IReadOnlyList<string> places,
+    MailSettingsStore store,
+    Func<IReadOnlyList<string>, CancellationToken, MailFolderContent> read,
+    Func<DateOnly> today) : ObservableObject
 {
     private MailSettings _saved = new();
     private CancellationTokenSource? _stop;
@@ -62,7 +66,7 @@ internal sealed partial class MailViewModel(
     [ObservableProperty]
     public partial string Progress { get; private set; } = "";
 
-    public string FolderText => sandboxed && folder is not null ? folder : "None";
+    public string PlacesText => sandboxed && places.Count > 0 ? string.Join("\n", places) : "None";
 
     /// <summary>What is in the box, saved or not.</summary>
     [ObservableProperty]
@@ -71,10 +75,10 @@ internal sealed partial class MailViewModel(
     [ObservableProperty]
     public partial string? AddressNote { get; private set; }
 
-    /// <summary>Reads the folder right away.</summary>
+    /// <summary>Reads the mail right away.</summary>
     public async Task StartAsync()
     {
-        if (!sandboxed || folder is null)
+        if (!sandboxed || places.Count == 0)
         {
             Problem = "Open Mail with the launcher. Only then does Windows keep it off the network and out of your other files.";
             return;
@@ -136,11 +140,11 @@ internal sealed partial class MailViewModel(
 
     private async Task ReadAsync()
     {
-        if (!IsFree || folder is null)
+        if (!IsFree || places.Count == 0)
             return;
         Problem = null;
         IsReading = true;
-        Status = "Reading your messages...";
+        Status = "Reading your messages. A large mailbox can take a few minutes.";
         using var stop = new CancellationTokenSource();
         _stop = stop;
         try
@@ -149,7 +153,7 @@ internal sealed partial class MailViewModel(
             (MailFolderContent content, Findings found) = await Task.Run(
                 () =>
                 {
-                    MailFolderContent all = read(folder, stop.Token);
+                    MailFolderContent all = read(places, stop.Token);
                     return (all, Findings.From(all.Messages, oldAddress, today(), stop.Token));
                 },
                 stop.Token);
@@ -175,10 +179,12 @@ internal sealed partial class MailViewModel(
     private void Show(MailFolderContent content, Findings found)
     {
         Status = content.Messages.Count == 0
-            ? "There are no saved messages in that folder."
+            ? "There are no messages there."
             : $"{content.Messages.Count} {(content.Messages.Count == 1 ? "message" : "messages")} read";
         if (content.Unreadable > 0)
             Status += $", {content.Unreadable} could not be read";
+        if (content.LeftOut > 0)
+            Status += $", {content.LeftOut} deleted, junk, sent or draft left out";
         Subscriptions =
             [.. found.Subscriptions.Select(s => new FoundRow(s.Name, s.From, FindingText.Describe(s), FindingText.Why(s), s.Doubt != Doubt.None))];
         Junk = [.. found.Junk.Select(j => new FoundRow(j.Name, j.From, FindingText.Describe(j), FindingText.Advice(j), j.Doubt != Doubt.None))];

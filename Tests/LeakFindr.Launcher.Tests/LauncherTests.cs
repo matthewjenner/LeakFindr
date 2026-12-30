@@ -80,6 +80,37 @@ public sealed class LauncherTests
     }
 
     [Fact]
+    public async Task ATickedMailboxIsEnoughAndIsRemembered()
+    {
+        var fakes = new Fakes { Mailboxes = [new Mailbox("Z:/one.pst", false), new Mailbox("Z:/two.pst", false)] };
+        LauncherViewModel launcher = fakes.Launcher();
+        launcher.Mailboxes.Select(m => m.Name).Should().Equal("one", "two");
+        fakes.Chosen.Should().BeNull("nothing was ticked yet");
+        launcher.Mailboxes[1].IsChosen = true;
+        fakes.Chosen.Should().Equal("Z:/two.pst");
+        Task mail = launcher.OpenMailCommand.ExecuteAsync(null);
+        fakes.Started.Should().Equal(LaunchedProgram.Mail);
+        fakes.End();
+        await mail;
+        fakes.Asked.Should().Be(0, "no folder is needed");
+
+        fakes.Refuses = "Windows said no.";
+        launcher.Mailboxes[0].IsChosen = true;
+        launcher.Status.Should().Be("Windows said no.");
+    }
+
+    [Fact]
+    public void AllThreeProgramsHaveTheIcon()
+    {
+        string launcher = Path.Combine(Path.GetDirectoryName(BuiltPathOf(LaunchedProgram.Bank))!, "../LeakFindrLauncher.exe");
+        // The largest picture in the icon, which a program holds as it is.
+        byte[] icon = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../../Src/Shared/LeakFindr.ico"));
+        ReadOnlySpan<byte> picture = icon.AsSpan(icon.AsSpan().IndexOf(new byte[] { 0x89, 0x50, 0x4E, 0x47 }));
+        foreach (string program in new[] { launcher, BuiltPathOf(LaunchedProgram.Bank), BuiltPathOf(LaunchedProgram.Mail) })
+            File.ReadAllBytes(program).AsSpan().IndexOf(picture).Should().BePositive(program);
+    }
+
+    [Fact]
     public void BothProgramsAreBuiltNextToItAndShareNothing()
     {
         foreach (LaunchedProgram program in Enum.GetValues<LaunchedProgram>())
@@ -106,11 +137,13 @@ public sealed class LauncherTests
     [Fact]
     public Task TheWindowLocksItsButtonsWhileAProgramRuns() => TestApp.Run(() =>
     {
-        var fakes = new Fakes { Folder = "Z:/saved" };
+        var fakes = new Fakes { Folder = "Z:/saved", Mailboxes = [new Mailbox("Z:/someone.pst", true), new Mailbox("Z:/other.pst", false)] };
         LauncherViewModel launcher = fakes.Launcher();
         var window = new MainWindow { DataContext = launcher };
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        window.Icon.Should().NotBeNull();
+        window.GetVisualDescendants().OfType<CheckBox>().Select(c => c.IsChecked).Should().Equal(true, false);
         Button[] buttons =
             [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "BankButton" or "MailButton" or "ChooseFolderButton")];
         buttons.Should().HaveCount(3).And.OnlyContain(b => b.IsEffectivelyEnabled);
@@ -166,7 +199,13 @@ internal sealed class Fakes : IPrograms, IMailAccess, IFolderPicker
         return _running.Task;
     }
 
-    public void Use(string folder) => Folder = Refuses is null ? folder : throw new MailFileException(Refuses);
+    public IReadOnlyList<Mailbox> Mailboxes { get; set; } = [];
+
+    public IReadOnlyList<string>? Chosen { get; private set; }
+
+    public void Choose(IReadOnlyList<string> paths) => Chosen = Refuses is null ? paths : throw new MailFileException(Refuses);
+
+    public void Use(string folder) =>Folder = Refuses is null ? folder : throw new MailFileException(Refuses);
 
     public Task<string?> PickAsync()
     {

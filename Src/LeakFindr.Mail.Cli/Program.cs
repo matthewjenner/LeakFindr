@@ -11,7 +11,7 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
         if (args is [MailCli.CheckOutlook, ..])
             return MailCli.Check(args[1..], Console.Out, MailboxCheck.Run);
-        return MailCli.Run(args, Console.Out, folder => MailFolder.Read(folder), Saved, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
+        return MailCli.Run(args, Console.Out, place => MailFolder.Read([place]), Saved, Console.ReadLine, DateOnly.FromDateTime(DateTime.Now));
     }
 
     private static MailSettings Saved() => new(MailSettingsStore.ForLauncher().Load().Folder, MailSettingsStore.ForMail().Load().OldAddress);
@@ -85,8 +85,8 @@ internal static class MailCli
     private static int Explain(TextWriter output)
     {
         output.WriteLine("Usage: leakfindr-mail-cli [folder] [--show] [--mail]");
-        output.WriteLine("Counts what could be read from the messages in a folder: the one chosen in the launcher, unless you");
-        output.WriteLine("name another. For your eyes only:");
+        output.WriteLine("Counts what could be read from the messages in a folder, and from Outlook's mailbox files in it: the one");
+        output.WriteLine("chosen in the launcher, unless you name another. For your eyes only:");
         output.WriteLine("  --show  lists subscriptions, junk, and accounts to move from an old address");
         output.WriteLine("  --mail  lists every message");
         output.WriteLine("Or: leakfindr-mail-cli --check-outlook [folder]");
@@ -168,7 +168,9 @@ internal static class MailCli
     private static void Count(MailFolderContent content, TextWriter output)
     {
         IReadOnlyList<MailMessage> all = content.Messages;
-        output.WriteLine($"Messages read: {all.Count}. Files that could not be read: {content.Unreadable}.");
+        output.WriteLine($"Messages read: {all.Count}. Could not be read: {content.Unreadable}.");
+        if (content.LeftOut + content.Repeated > 0)
+            output.WriteLine($"Left out: {content.LeftOut} in deleted, junk, sent and draft folders, {content.Repeated} found more than once.");
         Line("sender", m => m.SenderAddress.Length > 0);
         Line("recipient", m => m.Recipients.Count > 0);
         Line("date", m => m.Date is not null);

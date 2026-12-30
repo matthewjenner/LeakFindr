@@ -22,7 +22,7 @@ public sealed class MailSandboxTests : IDisposable
     {
         _own = new MailSettingsStore(Path.Combine(_root, "launcher", "settings.json"), _ => null);
         _settings = new MailSettingsStore(Path.Combine(_root, "settings", "settings.json"), _ => null);
-        _access = new MailAccess(_sandbox, _own, _settings);
+        _access = new MailAccess(_sandbox, _own, _settings, Path.Combine(_root, "outlook"));
         _saved = Folder("saved", "a.txt");
     }
 
@@ -46,7 +46,7 @@ public sealed class MailSandboxTests : IDisposable
         string network = $"curl.exe -s -m 3 http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/ >nul 2>&1";
         File.AppendAllText(script, network + "\r\n");
 
-        _access.Prepare(script).Should().Be(_saved);
+        _access.Prepare(script).Should().Equal(_saved);
         using (Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script))
             await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
         Results().Should().Equal("read", "late", "settings");
@@ -66,10 +66,35 @@ public sealed class MailSandboxTests : IDisposable
         string next = Folder("next", "c.txt");
         _access.Use(next);
         string script = Script(("before", $"type \"{_saved}\\a.txt\""), ("now", $"type \"{next}\\c.txt\""));
-        _access.Prepare(script).Should().Be(next);
+        _access.Prepare(script).Should().Equal(next);
         using Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script);
         await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
         Results().Should().Equal("now");
+    }
+
+    [Fact]
+    public async Task OnlyTheTickedMailboxesCanBeReadAndNoneChanged()
+    {
+        string outlook = Folder("outlook", "one.ost");
+        string one = Path.Combine(outlook, "one.ost"), two = Path.Combine(outlook, "two.ost"), other = Path.Combine(outlook, "notes.txt");
+        File.WriteAllText(two, "made up");
+        File.WriteAllText(other, "made up");
+        _access.Use(_saved);
+        _access.Mailboxes.Should().Equal(new Mailbox(one, false), new Mailbox(two, false));
+        _access.Choose([one, two]);
+        // Changed one's mind, and asked for a file that is no mailbox.
+        _access.Choose([two, other, Path.Combine(_saved, "a.txt")]);
+        _access.Mailboxes.Should().Equal(new Mailbox(one, false), new Mailbox(two, true));
+        _access.Folder.Should().Be(_saved, "it is still remembered");
+
+        // Opened directly: "type" would look into the folder first, which is not allowed.
+        string script = Script(("one", $"findstr . <\"{one}\""), ("two", $"findstr . <\"{two}\""), ("change", $"echo x>>\"{two}\""),
+            ("other", $"findstr . <\"{other}\""), ("list", $"dir \"{outlook}\""));
+        _access.Prepare(script).Should().Equal(two);
+        using (Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script))
+            await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Results().Should().Equal("two");
+        File.ReadAllText(two).Should().Be("made up");
     }
 
     [Fact]

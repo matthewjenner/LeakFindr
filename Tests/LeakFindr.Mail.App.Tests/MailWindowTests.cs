@@ -237,7 +237,7 @@ internal sealed class MailHarness : IDisposable
     {
         var store = new MailSettingsStore(SettingsFile, _ => _claude ? "1" : null);
         _model = new MailViewModel(
-            _sandboxed, Folder, store, (folder, _) => { ReadFrom = folder; return Read(folder); }, () => new DateOnly(2026, 12, 29));
+            _sandboxed, [Folder], store, (places, _) => { ReadFrom = places.Single(); return Read(ReadFrom); }, () => new DateOnly(2026, 12, 29));
         _window = new MainWindow { DataContext = _model };
         _window.Show();
         Task started = _model.StartAsync();

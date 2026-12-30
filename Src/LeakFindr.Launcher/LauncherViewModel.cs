@@ -4,6 +4,30 @@ using LeakFindr.Mail;
 
 namespace LeakFindr.Launcher;
 
+/// <summary>A mailbox to tick.</summary>
+internal sealed partial class MailboxRow : ObservableObject
+{
+    private readonly Action _changed;
+
+    public MailboxRow(Mailbox mailbox, Action changed)
+    {
+        Path = mailbox.Path;
+        Name = mailbox.Name;
+        IsChosen = mailbox.IsChosen;
+        _changed = changed;
+    }
+
+    public string Path { get; }
+
+    public string Name { get; }
+
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+
+    // Not yet set while the row is made.
+    partial void OnIsChosenChanged(bool value) => _changed?.Invoke();
+}
+
 /// <summary>One program at a time: the first has ended before the other can start.</summary>
 internal sealed partial class LauncherViewModel : ObservableObject
 {
@@ -21,12 +45,17 @@ internal sealed partial class LauncherViewModel : ObservableObject
         try
         {
             Folder = mail.Folder;
+            Mailboxes = [.. mail.Mailboxes.Select(m => new MailboxRow(m, ChooseMailboxes))];
         }
         catch (MailFileException error)
         {
             Status = error.Message;
         }
     }
+
+    public IReadOnlyList<MailboxRow> Mailboxes { get; } = [];
+
+    public bool HasMailboxes => Mailboxes.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
@@ -49,12 +78,25 @@ internal sealed partial class LauncherViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenMailAsync()
     {
-        if (IsFree && (Folder is not null || await PickAsync()))
+        if (IsFree && (Mailboxes.Any(m => m.IsChosen) || Folder is not null || await PickAsync()))
             await OpenAsync(LaunchedProgram.Mail, "the mail program");
     }
 
     [RelayCommand]
     private Task ChooseFolderAsync() => PickAsync();
+
+    private void ChooseMailboxes()
+    {
+        try
+        {
+            _mail.Choose([.. Mailboxes.Where(m => m.IsChosen).Select(m => m.Path)]);
+            Status = Choose;
+        }
+        catch (MailFileException error)
+        {
+            Status = error.Message;
+        }
+    }
 
     private async Task<bool> PickAsync()
     {

@@ -19,7 +19,7 @@ public sealed class MailCliTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "other.txt"), "not mail");
         (int exit, string output) = Run(_folder);
         exit.Should().Be(0);
-        output.Should().Contain("Messages read: 2. Files that could not be read: 1.")
+        output.Should().Contain("Messages read: 2. Could not be read: 1.")
             .And.MatchRegex(@"sender: +2").And.MatchRegex(@"subject: +1").And.MatchRegex(@"way to unsubscribe: +1");
         foreach (string mail in new[] { "example.com", "Example Streaming", "renews", "15.49" })
             output.Should().NotContain(mail);
@@ -94,7 +94,7 @@ public sealed class MailCliTests : IDisposable
     {
         Save("one", new MadeUpMessage().Write());
         var output = new StringWriter();
-        int exit = MailCli.Run([_folder], output, f => MailFolder.Read(f, name => name == variable ? "1" : null, CancellationToken.None), () => new(), () => null, Today);
+        int exit = MailCli.Run([_folder], output, f => MailFolder.Read([f], name => name == variable ? "1" : null, CancellationToken.None), () => new(), () => null, Today);
         exit.Should().Be(1);
         output.ToString().Should().StartWith("error: Mail is not read in a Claude Code session.");
     }
@@ -132,7 +132,7 @@ public sealed class MailCliTests : IDisposable
         var output = new StringWriter();
         var typed = new Queue<string>(answers);
         // The tests may themselves run in a Claude session, where only made-up mail like this is read.
-        int exit = MailCli.Run(args, output, folder => MailFolder.Read(folder, _ => null, CancellationToken.None), () => _saved, () => typed.TryDequeue(out string? line) ? line : null, Today);
+        int exit = MailCli.Run(args, output, folder => MailFolder.Read([folder], _ => null, CancellationToken.None), () => _saved, () => typed.TryDequeue(out string? line) ? line : null, Today);
         return (exit, output.ToString());
     }
 }

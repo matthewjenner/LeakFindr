@@ -75,6 +75,8 @@ internal sealed partial class MailHeaders
 
     public string? Date => First("Date");
 
+    public string? MessageId => First("Message-ID");
+
     public IEnumerable<string> Recipients => _lines
         .Where(l => l.Name.ToLowerInvariant() is "delivered-to" or "x-original-to" or "to" or "cc")
         .SelectMany(l => AddressesIn(l.Value))

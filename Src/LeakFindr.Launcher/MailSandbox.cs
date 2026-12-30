@@ -28,6 +28,19 @@ internal sealed partial class MailSandbox(string name)
         directory.SetAccessControl(access);
     }
 
+    /// <summary>Lets the sandbox read one file, or no longer.</summary>
+    public void AllowFile(string path, bool read)
+    {
+        var file = new FileInfo(path);
+        FileSecurity access = file.GetAccessControl(AccessControlSections.Access);
+        var rule = new FileSystemAccessRule(_identity.Value, FileSystemRights.Read, AccessControlType.Allow);
+        if (read)
+            access.SetAccessRule(rule);
+        else
+            access.RemoveAccessRuleAll(rule);
+        file.SetAccessControl(access);
+    }
+
     /// <summary>Takes back what <see cref="Allow"/> gave.</summary>
     public void Withdraw(string folder)
     {

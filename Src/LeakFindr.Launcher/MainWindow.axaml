@@ -15,11 +15,26 @@
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
         </Grid>
         <TextBlock x:Name="StatusText" Classes="quiet" Text="{Binding Status}" />
+        <Border Classes="card" IsEnabled="{Binding IsFree}" IsVisible="{Binding HasMailboxes}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="heading" Text="Your Outlook mailboxes" />
+                <ItemsControl ItemsSource="{Binding Mailboxes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="l:MailboxRow">
+                            <CheckBox IsChecked="{Binding IsChosen}">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="quiet" Text="Mail reads the ticked ones where they are, and changes nothing. Close Outlook first." />
+            </StackPanel>
+        </Border>
         <Border Classes="card" IsEnabled="{Binding IsFree}">
             <StackPanel Spacing="8">
                 <TextBlock Classes="heading" Text="Folder with your saved messages" />
                 <TextBlock x:Name="FolderText" Classes="quiet" Text="{Binding FolderText}" />
-                <TextBlock Classes="quiet" Text="Mail runs in a Windows sandbox: it can read this folder, and has no network." />
+                <TextBlock Classes="quiet" Text="Read when no mailbox is ticked. Either way, Mail runs in a Windows sandbox without network." />
                 <Button x:Name="ChooseFolderButton" Content="Choose folder" Command="{Binding ChooseFolderCommand}" />
             </StackPanel>
         </Border>

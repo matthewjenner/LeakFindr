@@ -4,7 +4,8 @@ namespace LeakFindr.Mail;
 
 /// <param name="Folder">Where the saved messages are.</param>
 /// <param name="OldAddress">The address to move accounts away from.</param>
-public sealed record MailSettings(string? Folder = null, string? OldAddress = null)
+/// <param name="Mailboxes">The files of the Outlook mailboxes to read. With any, the folder is not read.</param>
+public sealed record MailSettings(string? Folder = null, string? OldAddress = null, IReadOnlyList<string>? Mailboxes = null)
 {
     public static bool IsAddress(string text) =>
         text.IndexOf('@') is > 0 and int at && at < text.Length - 1 && text.LastIndexOf('@') == at && !text.Any(char.IsWhiteSpace);
@@ -12,11 +13,11 @@ public sealed record MailSettings(string? Folder = null, string? OldAddress = nu
 
 /// <summary>
 /// Remembers what would otherwise be typed every time, and nothing from the mail. There are two files, each in its own
-/// folder and apart from the bank app's: the mail program keeps the old address, the launcher keeps the folder.
+/// folder and apart from the bank app's: the mail program keeps the old address, the launcher keeps what to read.
 /// </summary>
 /// <remarks>
-/// The sandboxed mail program can change its own file, so the launcher must not take the folder from there: it gives
-/// access to that folder. This file is compiled into the launcher too.
+/// The sandboxed mail program can change its own file, so the launcher must not take what to read from there: it
+/// gives access to that. This file is compiled into the launcher too.
 /// </remarks>
 public sealed class MailSettingsStore
 {

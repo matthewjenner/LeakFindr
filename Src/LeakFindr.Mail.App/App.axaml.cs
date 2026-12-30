@@ -15,7 +15,7 @@ public sealed partial class App : Application
         {
             var window = new MainWindow();
             var model = new MailViewModel(
-                Sandbox.IsOn, desktop.Args?.FirstOrDefault(), MailSettingsStore.ForMail(), MailFolder.Read, () => DateOnly.FromDateTime(DateTime.Now));
+                Sandbox.IsOn, desktop.Args ?? [], MailSettingsStore.ForMail(), MailFolder.Read, () => DateOnly.FromDateTime(DateTime.Now));
             window.DataContext = model;
             // Windows writes the message of a crash to its event log, and it could quote the mail.
             Dispatcher.UIThread.UnhandledException += (_, e) =>

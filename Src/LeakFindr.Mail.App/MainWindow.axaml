@@ -132,11 +132,11 @@
                 <ScrollViewer>
                     <StackPanel Classes="page" MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock Classes="title" Text="Settings" />
-                        <TextBlock Classes="quiet" Text="The folder and the address are remembered on this PC. Nothing from your mail is ever stored." />
+                        <TextBlock Classes="quiet" Text="Which mail to read and the address are remembered on this PC. Nothing from your mail is ever stored." />
                         <Border Classes="card">
                             <StackPanel Spacing="10">
-                                <TextBlock Classes="heading" Text="Folder with your saved messages" />
-                                <TextBlock x:Name="FolderText" Text="{Binding FolderText}" TextWrapping="Wrap" />
+                                <TextBlock Classes="heading" Text="Mail that is read" />
+                                <TextBlock x:Name="PlacesText" Text="{Binding PlacesText}" TextWrapping="Wrap" />
                                 <TextBlock Classes="quiet" Text="Chosen in the launcher. Windows lets this program read it, but not change it." />
                             </StackPanel>
                         </Border>

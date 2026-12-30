@@ -13,7 +13,8 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var mail = new MailAccess(new MailSandbox("LeakFindr.Mail"), MailSettingsStore.ForLauncher(), MailSettingsStore.ForMail());
+            string outlook = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Outlook");
+            var mail = new MailAccess(new MailSandbox("LeakFindr.Mail"), MailSettingsStore.ForLauncher(), MailSettingsStore.ForMail(), outlook);
             var window = new MainWindow();
             window.DataContext = new LauncherViewModel(new InstalledPrograms(mail), mail, new FolderPicker(window));
             desktop.MainWindow = window;
