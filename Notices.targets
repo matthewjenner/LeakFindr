@@ -1,0 +1,22 @@
+<Project>
+  <!-- The license and the notices, next to every program that is built. Apart from Directory.Build.targets,
+       where ArchitectureTests allow one target only. -->
+  <PropertyGroup Condition="'$(OutputType)' != 'Library' And !$(MSBuildProjectName.EndsWith('.Tests'))">
+    <LeakFindrNotices>true</LeakFindrNotices>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(LeakFindrNotices)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Taken from the packages, so that they always belong to the version in use. -->
+  <Target Name="AddPackageNotices" Condition="'$(LeakFindrNotices)' == 'true'" AfterTargets="ResolvePackageAssets" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <PackageFile Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems);@(RuntimeTargetsCopyLocalItems)" />
+      <NoticeFolder Include="@(PackageFile->'$(NuGetPackageRoot)%(NuGetPackageId)/%(NuGetPackageVersion)/')" Package="%(PackageFile.NuGetPackageId)" />
+      <NoticeFile Include="%(NoticeFolder.Identity)*licen*;%(NoticeFolder.Identity)*third*party*" Package="%(NoticeFolder.Package)" />
+      <None Include="@(NoticeFile)" Link="licenses/%(NoticeFile.Package)/%(NoticeFile.Filename)%(NoticeFile.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

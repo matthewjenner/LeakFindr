@@ -179,6 +179,16 @@ public sealed class ArchitectureTests
         target.HasElements.Should().BeFalse();
     }
 
+    [Fact]
+    public void EveryShippedPackageIsInTheNotices()
+    {
+        string[] named = [.. Regex.Matches(File.ReadAllText(RepositoryPaths.Resolve("THIRD-PARTY-NOTICES.md")), @"`([\w.]+)`").Select(m => m.Groups[1].Value)];
+        string[] shipped = [.. Directory.EnumerateFiles(RepositoryPaths.Resolve("Src"), "packages.lock.json", SearchOption.AllDirectories)
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "\"([\\w.]+)\": \\{\\s*\"type\": \"(?:Direct|Transitive)\"")).Select(m => m.Groups[1].Value).Distinct()];
+        shipped.Should().Contain(["Avalonia", "SkiaSharp", "Spectre.Console.Cli"]);
+        shipped.Where(p => !named.Any(n => p == n || p.StartsWith(n + ".", StringComparison.Ordinal))).Should().BeEmpty();
+    }
+
     private static List<string> References(string project, string kind) =>
         XDocument.Load(RepositoryPaths.Resolve($"Src/{project}/{project}.csproj"))
             .Descendants(kind)

@@ -221,5 +221,6 @@ gitleaks git . --config .gitleaks.toml --redact # scan the whole history, as CI 
   line. No telemetry or analytics, and any telemetry a framework offers is turned off
   (Avalonia's build reporting: `Directory.Build.targets`). `packages.lock.json` files are committed; CI restores
   in locked mode.
+- MIT, Odd Acre Studios. A new package goes into `THIRD-PARTY-NOTICES.md` (`ArchitectureTests`); `Notices.targets` copies its own notices.
 - Matt makes every commit. Stage the work and hand over one line: `git -C "E:/code/apps/LeakFindr" commit -m "..."`,
   imperative, about 50-72 characters, no body, no trailers.

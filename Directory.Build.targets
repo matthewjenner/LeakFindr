@@ -5,6 +5,8 @@
   -->
   <Target Name="AvaloniaStats" />
 
+  <Import Project="Notices.targets" />
+
   <!-- The look and the icon, compiled into every program that asks for it. LeakFindr.ico is drawn from LeakFindr.svg. -->
   <PropertyGroup Condition="'$(LeakFindrDarkroom)' == 'true'">
     <ApplicationIcon>$(MSBuildThisFileDirectory)Src/Shared/LeakFindr.ico</ApplicationIcon>
