@@ -27,8 +27,7 @@ Later, only when Matt says so:
 
 For Matt to decide:
 
-- [ ] Delete `LeakFindr-claude-code-prompt.md`? See the end of this file.
-- [ ] The plan for unsubscribing, below, waits for a yes and for the six count lines from the Junk page. He gave the first line; its numbers are kept out of this public file.
+- [ ] The plan for unsubscribing, below, waits for a yes and for the six count lines of the new version. Matt gave the senders per way from the older one, without messages; they are kept out of this public file.
 
 ## Where it stands
 
@@ -132,5 +131,4 @@ To do again after the move: a taskbar pin or shortcut to a program in the old fo
 - Ignored files that matter: none. Only `bin`, `obj` and an empty `TestResults` are ignored here.
 - Local settings: `git config core.hooksPath .githooks`, once per clone. Without it nothing scans for secrets on a commit.
 - Stashes: none. Local branches other than `main`: none. Other worktrees: none.
-- Untracked: `LeakFindr-claude-code-prompt.md`, Matt's first prompt for this project. It has no private details, but it is
-  out of date (Teller, a local listener, another order of checkpoints) and `CLAUDE.md` replaces it.
+- Untracked: none.
