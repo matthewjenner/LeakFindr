@@ -17,6 +17,9 @@ internal sealed partial class MailSandbox(string name)
     private const nint SecurityCapabilities = 0x20009;
     private const uint ExtendedStartupInfo = 0x80000;
 
+    // Not through links: what they lead to was not chosen.
+    private static readonly EnumerationOptions Everything = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+
     private readonly Lazy<SecurityIdentifier> _identity = new(() => IdentityOf(name));
 
     /// <summary>Lets the sandbox read a folder, and change it if asked. Repeating it covers files that were moved in since.</summary>
@@ -26,6 +29,8 @@ internal sealed partial class MailSandbox(string name)
         DirectorySecurity access = directory.GetAccessControl(AccessControlSections.Access);
         access.SetAccessRule(RuleFor(change ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute));
         directory.SetAccessControl(access);
+        foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos("*", Everything))
+            InheritAgain(item);
     }
 
     /// <summary>Lets the sandbox read one file, or no longer.</summary>
@@ -96,6 +101,41 @@ internal sealed partial class MailSandbox(string name)
 
     /// <summary>Removes the container from Windows. Only the tests need it.</summary>
     internal void Remove() => Marshal.ThrowExceptionForHR(DeleteAppContainerProfile(name));
+
+    /// <summary>
+    /// Gives a file that was moved in the rights of its new folder. Not every Windows does that by itself when the folder's
+    /// own rights stay the same. One that was cut off from its folder on purpose stays so.
+    /// </summary>
+    private void InheritAgain(FileSystemInfo item)
+    {
+        try
+        {
+            if (item is DirectoryInfo folder)
+            {
+                DirectorySecurity access = folder.GetAccessControl(AccessControlSections.Access);
+                if (access.AreAccessRulesProtected || Has(access))
+                    return;
+                access.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                folder.SetAccessControl(access);
+            }
+            else if (item is FileInfo file)
+            {
+                FileSecurity access = file.GetAccessControl(AccessControlSections.Access);
+                if (access.AreAccessRulesProtected || Has(access))
+                    return;
+                access.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                file.SetAccessControl(access);
+            }
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            // Windows leaves out such files too. The mail program counts what it cannot read.
+        }
+    }
+
+    private bool Has(FileSystemSecurity access) =>
+        access.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>().Any(r => r.IdentityReference.Equals(_identity.Value));
 
     private FileSystemAccessRule RuleFor(FileSystemRights rights) => new(
         _identity.Value, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow);
