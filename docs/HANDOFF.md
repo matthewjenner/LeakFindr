@@ -5,11 +5,30 @@ this has what is open. This repository is public, so what is private is only nam
 
 ## Open bugs
 
-- [ ] **CI has failed on every push since 2026-12-29.** On 2027-01-01 three tests of `MailSandboxTests` failed on GitHub's runner:
-  `InTheSandboxOnlyTheFolderCanBeReadAndOnlyTheSettingsChanged`, `OnlyTheTickedMailboxesCanBeReadAndNoneChanged` and
-  `AFolderChosenBeforeCannotBeReadAnymore`. Each misses `settings\result.txt`, which the sandboxed program should have written, and its error output
-  says "Access is denied" many times. Probably the sandbox can't start or write on that runner; not confirmed. Don't skip the tests to get a green run: they
-  prove that the sandbox works.
+- [ ] **CI still fails: one of the three `MailSandboxTests`, and its cause is not known.** Stopped after two attempts, for a fresh session. Don't skip or weaken the test.
+  - Attempt 1 (`443290e`) worked for two of the three: a sandbox on GitHub's runner may not open `NUL`, so `cmd` skipped every command. The output now goes to a file.
+  - Left: `InTheSandboxOnlyTheFolderCanBeReadAndOnlyTheSettingsChanged`. On the runner (Windows Server 2025, build 26100) the sandbox reads `a.txt` and writes to
+    the settings, but cannot read `late.txt`, which was moved into the mail folder after the folder got its access. It passes on Matt's PC.
+  - Attempt 2 (`2b842f7`) did not help: same failure. The guess was that Windows does not pass a folder's unchanged rights on, so `MailSandbox.Allow` now gives
+    them to each file that lacks them (`InheritAgain`). Leaving out Windows' own step on Matt's PC gave the same failure and this cured it, but the runner differs.
+    So whether `InheritAgain` is needed at all is open: take it out again if the real cause makes it pointless.
+  - Not checked: `InheritAgain` ignores a refusal without a word, and skips a file that is cut off from its folder's rights. Either could be what happens there.
+  - Next: no third guess. First have the test say, when it fails, what rights `late.txt` has before and after `Prepare`, whether it is cut off, and what `type`
+    answered (`output.txt` is overwritten by each command, so keep that line's own). One push then shows the cause.
+
+Done on 2027-01-01: the build queue rule in `ci.yml` (a running build is never stopped for a newer one), and the MIT license with notices, which the build puts
+next to every program (`Notices.targets`). The old repository address was nowhere in the files, so nothing had to change for the move to `Odd-Acre-Studios/LeakFindr`.
+
+Later, only when Matt says so:
+
+- [ ] Build queue, second half: a build that only waits for a free runner isn't replaced by GitHub. Runewire has a first step that fixes this; copy it from there.
+- [ ] The shared app standard: everything in `~/.claude/stack/avalonia.md` that this app doesn't do yet. It waits for `avalonia-template`. Findings per app are in
+  `E:/code/tools/standards-report/notes` (`avalonia-ui.md`, `avalonia-engineering.md`). Where its `REPORT.md` and `DECISIONS.md` disagree, `DECISIONS.md` wins.
+
+For Matt to decide:
+
+- [ ] Delete `LeakFindr-claude-code-prompt.md`? See the end of this file.
+- [ ] The plan for unsubscribing, below, waits for a yes and for the six count lines from the Junk page. He gave the first line; its numbers are kept out of this public file.
 
 ## Where it stands
 
