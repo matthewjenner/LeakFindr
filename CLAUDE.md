@@ -26,7 +26,8 @@ endpoint is ever called or included. (The original plan was Teller, which withdr
 
 .NET 10, with an Avalonia app and a Spectre.Console CLI over the same core, set up like NetWatchr.
 
-Status (2026-12-29): **checkpoints 1 to 7 are done; nothing further is planned.** The CLI is proven against Plaid's
+Status (2027-01-01): **checkpoints 1 to 7 are done.** What is open, above all a plan for unsubscribing that Matt has not
+approved yet, is in `docs/HANDOFF.md`. The CLI is proven against Plaid's
 sandbox, including a bank that signs in on its own site (OAuth); the bank app so far only on fakes; the mail program, in
 its Windows sandbox, on Matt's real mail. Only Matt runs them live. New work stops at each checkpoint until Matt approves.
 
@@ -68,7 +69,7 @@ they are, with Outlook closed, or a folder with messages saved from it (`.msg`).
 Rules:
 
 - It has no sign-in, no network code and no provider's code. Settings are stored, since Matt does not want to type them
-  every time (`MailSettingsStore`; the guard covers both places): the old address and how the lists are sorted by the mail
+  every time (`MailSettingsStore`; the guard covers both places): the old address, how the lists are sorted and the period by the mail
   program, in `%APPDATA%/LeakFindrMail`, and what to read by the launcher, in `%APPDATA%/LeakFindrLauncher`. Nothing from the mail is
   stored: results are gone when it closes.
 - The mail window runs only in a Windows AppContainer without capabilities, which the launcher starts (`MailSandbox`): no
@@ -99,10 +100,10 @@ How it is built:
 - `Src/Shared` holds the look (Darkroom) and the icon, compiled into each program by `LeakFindrDarkroom` in its project file.
 - `Findings.From` makes the lists from `Wording`, which reads English only. What a body says counts for less than a
   subject, since advertising is full of "renews" and "your account".
-- Both windows stay responsive: lists make only the rows in view (`LongList`), and the launcher does Windows' work (access,
+- Waiting is fine for Matt, a window that freezes is not. Both stay responsive: lists make only the rows in view (`LongList`), and the launcher does Windows' work (access,
   starting) away from its window's thread, one thing at a time. A `spinner` shows while something takes a moment.
 - `Orders` has the ways to sort each list. Accounts are sorted within their priority only.
-- `Period` hides senders whose last mail is older, in all three lists. Each page says how many, and hidden ticks do not count.
+- `Period` hides senders whose last mail is older, in all three lists. It starts at 3 years, which is what Matt cares about. Each page says how many, and hidden ticks do not count.
 - `UnsubscribeBy` says how a sender can be told to stop, from the standard headers. One click (RFC 8058) counts only when the
   sender check passed and a valid signature covers both headers. The address itself is not kept, ticks in Junk are in memory only, and nothing is sent.
 - `Sender` tells services apart. Mail that failed the sender check is never mixed with the real sender's.
