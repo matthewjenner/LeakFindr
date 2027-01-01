@@ -43,7 +43,7 @@ public sealed class MailSandboxTests : IDisposable
             ("secret", $"type \"{secret}\\b.txt\""),
             ("launcher", $"type \"{_own.Location}\\settings.json\""),
             ("settings", $"echo x>\"{_settings.Location}\\new.txt\""));
-        string network = $"curl.exe -s -m 3 http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/ >nul 2>&1";
+        string network = $"curl.exe -s -m 3 http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/ {Quietly}";
         File.AppendAllText(script, network + "\r\n");
 
         _access.Prepare(script).Should().Equal(_saved);
@@ -185,12 +185,15 @@ public sealed class MailSandboxTests : IDisposable
         File.WriteAllLines(script,
         [
             "@echo off",
-            .. attempts.Select(a => $"({a.Command}) >nul 2>&1 && echo {a.Name}>>\"{ResultFile}\""),
+            .. attempts.Select(a => $"({a.Command}) {Quietly} && echo {a.Name}>>\"{ResultFile}\""),
         ]);
         return script;
     }
 
     private string ResultFile => Path.Combine(_settings.Location, "result.txt");
+
+    // Not to NUL: GitHub's runner does not let a sandbox open it, and a command whose output has nowhere to go is not run.
+    private string Quietly => $">\"{Path.Combine(_settings.Location, "output.txt")}\" 2>&1";
 
     private string[] Results()
     {
