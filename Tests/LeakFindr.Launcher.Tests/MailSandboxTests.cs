@@ -34,43 +34,45 @@ public sealed class MailSandboxTests : IDisposable
         // Moved in afterwards, so it did not get the folder's access by itself.
         string secret = Folder("secret", "b.txt");
         File.Move(Path.Combine(Folder("other", "late.txt"), "late.txt"), Path.Combine(_saved, "late.txt"));
+        CutOff(Folder("other", "cut.txt"), "cut.txt");
+        File.Move(Path.Combine(_root, "other", "cut.txt"), Path.Combine(_saved, "cut.txt"));
 
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         string script = Script(
             ("read", $"type \"{_saved}\\a.txt\""),
             ("late", $"type \"{_saved}\\late.txt\""),
+            ("cut", $"type \"{_saved}\\cut.txt\""),
             ("change", $"echo x>\"{_saved}\\new.txt\""),
+            ("changecut", $"echo x>>\"{_saved}\\cut.txt\""),
             ("secret", $"type \"{secret}\\b.txt\""),
             ("launcher", $"type \"{_own.Location}\\settings.json\""),
             ("settings", $"echo x>\"{_settings.Location}\\new.txt\""));
-        string network = $"curl.exe -s -m 3 http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/ {Into("network")}";
+        string network = $"curl.exe -s -m 3 http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/ {Quietly}";
         File.AppendAllText(script, network + "\r\n");
 
-        string before = Rights(Path.Combine(_saved, "late.txt"));
         _access.Prepare(script).Should().Equal(_saved);
         using (Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script))
             await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
-        string[] allowed = Results();
-        if (!allowed.Contains("late"))
-            Assert.Fail(await Report(script, before));
-        allowed.Should().Equal("read", "late", "settings");
+        Results().Should().Equal("read", "late", "cut", "settings");
         listener.Pending().Should().BeFalse("the sandbox has no network");
 
         // The same without the sandbox, or the above would prove nothing.
         using (Process free = Process.Start(new ProcessStartInfo(CommandPrompt, ["/d", "/c", script]) { UseShellExecute = false, CreateNoWindow = true })!)
             await free.WaitForExitAsync(TestContext.Current.CancellationToken);
-        Results().Should().Equal("read", "late", "change", "secret", "launcher", "settings");
+        Results().Should().Equal("read", "late", "cut", "change", "changecut", "secret", "launcher", "settings");
         listener.Pending().Should().BeTrue();
     }
 
     [Fact]
     public async Task AFolderChosenBeforeCannotBeReadAnymore()
     {
+        CutOff(_saved, "cut.txt");
         _access.Use(_saved);
         string next = Folder("next", "c.txt");
         _access.Use(next);
-        string script = Script(("before", $"type \"{_saved}\\a.txt\""), ("now", $"type \"{next}\\c.txt\""));
+        // Opened directly: "type" would fail on the folder already, whatever the file allows.
+        string script = Script(("before", $"findstr . <\"{_saved}\\a.txt\""), ("cut", $"findstr . <\"{_saved}\\cut.txt\""), ("now", $"type \"{next}\\c.txt\""));
         _access.Prepare(script).Should().Equal(next);
         using Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script);
         await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
@@ -183,6 +185,16 @@ public sealed class MailSandboxTests : IDisposable
         return folder;
     }
 
+    /// <summary>Makes a file that does not take its folder's rights. On GitHub's runner, a file that is moved becomes one.</summary>
+    private static void CutOff(string folder, string name)
+    {
+        var file = new FileInfo(Path.Combine(folder, name));
+        File.WriteAllText(file.FullName, "made up");
+        FileSecurity access = file.GetAccessControl(AccessControlSections.Access);
+        access.SetAccessRuleProtection(isProtected: true, preserveInheritance: true);
+        file.SetAccessControl(access);
+    }
+
     /// <summary>Tries each command, and notes in the settings folder which of them worked.</summary>
     private string Script(params (string Name, string Command)[] attempts)
     {
@@ -190,7 +202,7 @@ public sealed class MailSandboxTests : IDisposable
         File.WriteAllLines(script,
         [
             "@echo off",
-            .. attempts.Select(a => $"({a.Command}) {Into(a.Name)} && echo {a.Name}>>\"{ResultFile}\""),
+            .. attempts.Select(a => $"({a.Command}) {Quietly} && echo {a.Name}>>\"{ResultFile}\""),
         ]);
         return script;
     }
@@ -198,53 +210,7 @@ public sealed class MailSandboxTests : IDisposable
     private string ResultFile => Path.Combine(_settings.Location, "result.txt");
 
     // Not to NUL: GitHub's runner does not let a sandbox open it, and a command whose output has nowhere to go is not run.
-    private string Into(string name) => $">\"{OutputOf(name)}\" 2>&1";
-
-    private string OutputOf(string name) => Path.Combine(_settings.Location, $"output-{name}.txt");
-
-    /// <summary>For the open CI failure in docs/HANDOFF.md: what Windows did with a file that was moved in.</summary>
-    private async Task<string> Report(string script, string before)
-    {
-        string late = Path.Combine(_saved, "late.txt");
-        List<string> facts =
-        [
-            "late.txt before: " + before, "late.txt after: " + Rights(late), "a.txt: " + Rights(Path.Combine(_saved, "a.txt")),
-            "folder: " + Rights(_saved), "type said: " + File.ReadAllText(OutputOf("late")).Trim(),
-        ];
-        facts.Add("same again: " + await Retry());
-        try
-        {
-            var file = new FileInfo(late);
-            FileSecurity access = file.GetAccessControl(AccessControlSections.Access);
-            access.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-            file.SetAccessControl(access);
-            facts.Add("rights set again without an error: " + Rights(late));
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
-        {
-            facts.Add("rights cannot be set: " + e.Message);
-        }
-        facts.Add("after that: " + await Retry());
-        _sandbox.AllowFile(late, read: true);
-        facts.Add("allowed by itself: " + Rights(late));
-        facts.Add("after that: " + await Retry());
-        return string.Join(Environment.NewLine, facts);
-
-        async Task<string> Retry()
-        {
-            File.Delete(ResultFile);
-            using Process boxed = _sandbox.Start(CommandPrompt, "/d", "/c", script);
-            await boxed.WaitForExitAsync(TestContext.Current.CancellationToken);
-            return string.Join(", ", Results()) + "; type said: " + File.ReadAllText(OutputOf("late")).Trim();
-        }
-    }
-
-    /// <summary>As Windows writes them: P means cut off from the folder, ID inherited from it, S-1-15-2 the sandbox.</summary>
-    private static string Rights(string path)
-    {
-        FileSystemSecurity access = Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl() : new FileInfo(path).GetAccessControl();
-        return $"{access.GetSecurityDescriptorSddlForm(AccessControlSections.Access | AccessControlSections.Owner)} [{File.GetAttributes(path)}]";
-    }
+    private string Quietly => $">\"{Path.Combine(_settings.Location, "output.txt")}\" 2>&1";
 
     private string[] Results()
     {

@@ -23,14 +23,25 @@ internal sealed partial class MailSandbox(string name)
     private readonly Lazy<SecurityIdentifier> _identity = new(() => IdentityOf(name));
 
     /// <summary>Lets the sandbox read a folder, and change it if asked. Repeating it covers files that were moved in since.</summary>
+    /// <remarks>Windows passes the access on, except to files that are cut off from their folder's rights. Moving a file can do that.</remarks>
     public void Allow(string folder, bool change = false)
     {
         var directory = new DirectoryInfo(folder);
         DirectorySecurity access = directory.GetAccessControl(AccessControlSections.Access);
-        access.SetAccessRule(RuleFor(change ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute));
+        FileSystemRights rights = change ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute;
+        access.SetAccessRule(RuleFor(rights));
         directory.SetAccessControl(access);
         foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos("*", Everything))
-            InheritAgain(item);
+        {
+            try
+            {
+                ChangeIfCutOff(item, rights, allow: true);
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+            {
+                // One such file must not stop the others. The mail program counts what it cannot read.
+            }
+        }
     }
 
     /// <summary>Lets the sandbox read one file, or no longer.</summary>
@@ -53,6 +64,8 @@ internal sealed partial class MailSandbox(string name)
         DirectorySecurity access = directory.GetAccessControl(AccessControlSections.Access);
         access.RemoveAccessRuleAll(RuleFor(FileSystemRights.ReadAndExecute));
         directory.SetAccessControl(access);
+        foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos("*", Everything))
+            ChangeIfCutOff(item, FileSystemRights.ReadAndExecute, allow: false);
     }
 
     /// <summary>Starts a program in the sandbox. It inherits no handles.</summary>
@@ -102,35 +115,23 @@ internal sealed partial class MailSandbox(string name)
     /// <summary>Removes the container from Windows. Only the tests need it.</summary>
     internal void Remove() => Marshal.ThrowExceptionForHR(DeleteAppContainerProfile(name));
 
-    /// <summary>
-    /// Gives a file that was moved in the rights of its new folder. Not every Windows does that by itself when the folder's
-    /// own rights stay the same. One that was cut off from its folder on purpose stays so.
-    /// </summary>
-    private void InheritAgain(FileSystemInfo item)
+    /// <summary>Gives or takes only the sandbox's own right. The file stays cut off, so nobody else gets in.</summary>
+    private void ChangeIfCutOff(FileSystemInfo item, FileSystemRights rights, bool allow)
     {
-        try
-        {
-            if (item is DirectoryInfo folder)
-            {
-                DirectorySecurity access = folder.GetAccessControl(AccessControlSections.Access);
-                if (access.AreAccessRulesProtected || Has(access))
-                    return;
-                access.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-                folder.SetAccessControl(access);
-            }
-            else if (item is FileInfo file)
-            {
-                FileSecurity access = file.GetAccessControl(AccessControlSections.Access);
-                if (access.AreAccessRulesProtected || Has(access))
-                    return;
-                access.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-                file.SetAccessControl(access);
-            }
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
-        {
-            // Windows leaves out such files too. The mail program counts what it cannot read.
-        }
+        FileSystemSecurity access = item is DirectoryInfo folder
+            ? folder.GetAccessControl(AccessControlSections.Access)
+            : ((FileInfo)item).GetAccessControl(AccessControlSections.Access);
+        if (!access.AreAccessRulesProtected || Has(access) == allow)
+            return;
+        FileSystemAccessRule rule = item is DirectoryInfo ? RuleFor(rights) : new(_identity.Value, rights, AccessControlType.Allow);
+        if (allow)
+            access.SetAccessRule(rule);
+        else
+            access.RemoveAccessRuleAll(rule);
+        if (item is DirectoryInfo changed)
+            changed.SetAccessControl((DirectorySecurity)access);
+        else
+            ((FileInfo)item).SetAccessControl((FileSecurity)access);
     }
 
     private bool Has(FileSystemSecurity access) =>

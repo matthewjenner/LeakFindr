@@ -5,16 +5,11 @@ this has what is open. This repository is public, so what is private is only nam
 
 ## Open bugs
 
-- [ ] **CI still fails: one of the three `MailSandboxTests`, and its cause is not known.** Stopped after two attempts, for a fresh session. Don't skip or weaken the test.
-  - Attempt 1 (`443290e`) worked for two of the three: a sandbox on GitHub's runner may not open `NUL`, so `cmd` skipped every command. The output now goes to a file.
-  - Left: `InTheSandboxOnlyTheFolderCanBeReadAndOnlyTheSettingsChanged`. On the runner (Windows Server 2025, build 26100) the sandbox reads `a.txt` and writes to
-    the settings, but cannot read `late.txt`, which was moved into the mail folder after the folder got its access. It passes on Matt's PC.
-  - Attempt 2 (`2b842f7`) did not help: same failure. The guess was that Windows does not pass a folder's unchanged rights on, so `MailSandbox.Allow` now gives
-    them to each file that lacks them (`InheritAgain`). Leaving out Windows' own step on Matt's PC gave the same failure and this cured it, but the runner differs.
-    So whether `InheritAgain` is needed at all is open: take it out again if the real cause makes it pointless.
-  - Not checked: `InheritAgain` ignores a refusal without a word, and skips a file that is cut off from its folder's rights. Either could be what happens there.
-  - Next: no third guess. First have the test say, when it fails, what rights `late.txt` has before and after `Prepare`, whether it is cut off, and what `type`
-    answered (`output.txt` is overwritten by each command, so keep that line's own). One push then shows the cause.
+- [ ] **CI has failed on every push since 2026-12-29: both causes found and fixed, the second not yet proven on GitHub's runner.** When a push comes out green, this item can go.
+  1. A sandbox on that runner may not open `NUL`, so `cmd` skipped every command of the three `MailSandboxTests`. Their output goes to a file now (`443290e`).
+  2. A file that is moved there ends up cut off from its folder's rights (the test reported them, `d1d09f6`), and Windows passes nothing on to such a file. So the
+     mail program could not read it. `MailSandbox` now gives a cut-off file the sandbox's own right, nothing more, and takes it back when another folder is
+     chosen. A first guess at this (`2b842f7`, that Windows passes on no unchanged rights) was wrong, and its code is gone. Why a move cuts a file off there is not known.
 
 Done on 2027-01-01: the build queue rule in `ci.yml` (a running build is never stopped for a newer one), and the MIT license with notices, which the build puts
 next to every program (`Notices.targets`). The old repository address was nowhere in the files, so nothing had to change for the move to `Odd-Acre-Studios/LeakFindr`.
