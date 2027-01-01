@@ -5,11 +5,7 @@ this has what is open. This repository is public, so what is private is only nam
 
 ## Open bugs
 
-- [ ] **CI has failed on every push since 2026-12-29: both causes found and fixed, the second not yet proven on GitHub's runner.** When a push comes out green, this item can go.
-  1. A sandbox on that runner may not open `NUL`, so `cmd` skipped every command of the three `MailSandboxTests`. Their output goes to a file now (`443290e`).
-  2. A file that is moved there ends up cut off from its folder's rights (the test reported them, `d1d09f6`), and Windows passes nothing on to such a file. So the
-     mail program could not read it. `MailSandbox` now gives a cut-off file the sandbox's own right, nothing more, and takes it back when another folder is
-     chosen. A first guess at this (`2b842f7`, that Windows passes on no unchanged rights) was wrong, and its code is gone. Why a move cuts a file off there is not known.
+None. CI, red since 2026-12-29, is green again since `44cf98a` (2027-01-01).
 
 Done on 2027-01-01: the build queue rule in `ci.yml` (a running build is never stopped for a newer one), and the MIT license with notices, which the build puts
 next to every program (`Notices.targets`). The old repository address was nowhere in the files, so nothing had to change for the move to `Odd-Acre-Studios/LeakFindr`.
@@ -26,7 +22,7 @@ For Matt to decide:
 
 ## Where it stands
 
-Checkpoints 1 to 7 are done, committed and pushed (`4556e23`). No code is half done. One feature is planned but **not
+Checkpoints 1 to 7 are done, committed and pushed. No code is half done. One feature is planned but **not
 approved**: telling senders of junk to stop.
 
 Done for it, in the mail program:
@@ -78,6 +74,9 @@ Later, if wanted: a flag for senders that keep writing, which means remembering 
 
 ## Tried and failed
 
+- `NUL` in a test's sandboxed script: on GitHub's runner a sandbox may not open it, and `cmd` then skips the whole command. Use a file.
+- Trusting Windows to pass a folder's rights on to every file: it leaves out files that are cut off from them, and on GitHub's runner a moved file is.
+  Why a move does that there is not known. `MailSandbox` takes care of such files itself.
 - Lists that make every row at once: 3,000 rows froze the window for up to 3 seconds. Hence `LongList`.
 - Setting file access and starting programs on the launcher's window thread. Now done away from it.
 - Counting one click from the two headers and the sender check alone. RFC 8058 also wants a valid signature over both.
