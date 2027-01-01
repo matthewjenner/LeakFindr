@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A running build is never stopped for a newer one. One that has not started is replaced by it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   secret-scan:
     runs-on: ubuntu-latest
