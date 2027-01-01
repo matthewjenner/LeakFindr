@@ -3,6 +3,14 @@
 Where things stood when the project moved to a new folder. `CLAUDE.md` has the lasting rules and how everything is built;
 this has what is open. This repository is public, so what is private is only named here, not told.
 
+## Open bugs
+
+- [ ] **CI has failed on every push since 2026-12-29.** On 2027-01-01 three tests of `MailSandboxTests` failed on GitHub's runner:
+  `InTheSandboxOnlyTheFolderCanBeReadAndOnlyTheSettingsChanged`, `OnlyTheTickedMailboxesCanBeReadAndNoneChanged` and
+  `AFolderChosenBeforeCannotBeReadAnymore`. Each misses `settings\result.txt`, which the sandboxed program should have written, and its error output
+  says "Access is denied" many times. Probably the sandbox can't start or write on that runner; not confirmed. Don't skip the tests to get a green run: they
+  prove that the sandbox works.
+
 ## Where it stands
 
 Checkpoints 1 to 7 are done, committed and pushed (`4556e23`). No code is half done. One feature is planned but **not
@@ -92,7 +100,7 @@ Needed:
 - Tools on the PATH: the .NET SDK (`global.json`), Node for the guard, gitleaks, Git Bash.
 - On GitHub: `.github/workflows/ci.yml` runs there.
 
-Only as a model, not needed to build: `E:/code/NetWatchr`.
+Only as a model, not needed to build: `E:/code/apps/NetWatchr`.
 
 In `E:/code/scratch`: none. Nothing in this project refers to it, and nothing in it is recognized as from here.
 
